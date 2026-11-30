@@ -107,6 +107,48 @@ class InternshipPeriodTest extends TestCase
             ->assertJsonPath('data.divisions.0.remaining_quota', 5);
     }
 
+    public function test_period_registration_quota_is_separate_from_active_division_quota(): void
+    {
+        $division = $this->createDivision();
+        InternshipPeriod::create([
+            'division_id' => $division->id,
+            'year' => 2026,
+            'quarter' => 4,
+            'month' => 10,
+            'monthly_quota' => 10,
+        ]);
+
+        $activeApplication = $this->createTestApplication($division);
+        $activeApplication->update([
+            'status' => 'accepted',
+            'final_status' => 'accepted',
+            'internship_status' => 'in_progress',
+        ]);
+        $activeApplication->user->update([
+            'role' => 'intern',
+            'status_akun' => 'approved',
+            'is_active' => true,
+        ]);
+        $this->createTestApplication($division)->update([
+            'status' => 'rejected',
+            'final_status' => 'rejected',
+            'internship_status' => 'rejected',
+        ]);
+
+        $this->getJson('/api/internship-periods/current-status')
+            ->assertOk()
+            ->assertJsonPath('data.divisions.0.registered_count', 2)
+            ->assertJsonPath('data.divisions.0.remaining_quota', 8)
+            ->assertJsonPath('data.divisions.0.active_interns_count', 1)
+            ->assertJsonPath('data.divisions.0.division_quota', 5)
+            ->assertJsonPath('data.divisions.0.division_remaining_quota', 4);
+
+        $this->actingAs(User::factory()->create(['role' => 'kadis']), 'sanctum')
+            ->getJson('/api/applications/active')
+            ->assertOk()
+            ->assertJsonPath('data.total', 1);
+    }
+
     public function test_registration_is_rejected_when_monthly_period_quota_is_full(): void
     {
         $division = $this->createDivision();
@@ -116,6 +158,9 @@ class InternshipPeriodTest extends TestCase
             'quarter' => 4,
             'month' => 10,
             'monthly_quota' => 0,
+            'start_date' => '2026-10-01',
+            'end_date' => '2026-10-31',
+            'is_active' => true,
         ]);
 
         $this->postJson('/api/applications/register', [
@@ -125,6 +170,7 @@ class InternshipPeriodTest extends TestCase
             'nim_nisn' => '1234567890',
             'bidang' => $division->code,
             'institusi' => 'SMK Tabalong',
+            'jenjang' => 'SMK',
             'jurusan' => 'Rekayasa Perangkat Lunak',
             'hp' => '081234567890',
             'tgl_mulai' => now()->addDays(7)->toDateString(),

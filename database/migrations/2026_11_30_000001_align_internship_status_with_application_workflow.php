@@ -1,17 +1,16 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('intern_applications', function (Blueprint $table): void {
-            $table->string('internship_status')->default('pending')->change();
-        });
+        DB::table('intern_applications')
+            ->where('status', 'completed')
+            ->where('final_status', 'accepted')
+            ->update(['internship_status' => 'completed']);
 
         DB::table('intern_applications')
             ->where('final_status', 'rejected')
@@ -23,18 +22,13 @@ return new class extends Migration
 
         DB::table('intern_applications')
             ->where('final_status', 'accepted')
+            ->where('status', '!=', 'completed')
             ->whereIn('internship_status', ['pending', 'rejected'])
             ->update(['internship_status' => 'in_progress']);
     }
 
     public function down(): void
     {
-        DB::table('intern_applications')
-            ->whereIn('internship_status', ['pending', 'rejected'])
-            ->update(['internship_status' => 'in_progress']);
-
-        Schema::table('intern_applications', function (Blueprint $table): void {
-            $table->string('internship_status')->default('in_progress')->change();
-        });
+        // Existing workflow statuses cannot be safely reconstructed after normalization.
     }
 };

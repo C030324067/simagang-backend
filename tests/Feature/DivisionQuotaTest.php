@@ -16,7 +16,7 @@ class DivisionQuotaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_division_quota_counts_accepted_internships_with_active_user_accounts(): void
+    public function test_division_quota_and_active_count_exclude_completed_internships(): void
     {
         $division = Division::create([
             'name' => 'Bidang Aplikasi Informatika',
@@ -25,6 +25,8 @@ class DivisionQuotaTest extends TestCase
         ]);
 
         $activeApplication = $this->createTestApplication($division, 'accepted', 'in_progress');
+        $completedApplication = $this->createTestApplication($division, 'accepted', 'in_progress');
+        $completedApplication->update(['status' => 'completed']);
         $this->createTestApplication($division, 'accepted', 'completed');
         $this->createTestApplication($division, 'in_review', 'in_progress');
         User::factory()->create([
@@ -35,15 +37,15 @@ class DivisionQuotaTest extends TestCase
 
         $this->getJson('/api/divisions')
             ->assertOk()
-            ->assertJsonPath('data.0.active_applications_count', 2)
-            ->assertJsonPath('data.0.remaining_quota', 0);
+            ->assertJsonPath('data.0.active_applications_count', 1)
+            ->assertJsonPath('data.0.remaining_quota', 2);
 
         $activeApplication->user->update(['is_active' => false]);
 
         $this->getJson('/api/divisions')
             ->assertOk()
-            ->assertJsonPath('data.0.active_applications_count', 1)
-            ->assertJsonPath('data.0.remaining_quota', 0);
+            ->assertJsonPath('data.0.active_applications_count', 0)
+            ->assertJsonPath('data.0.remaining_quota', 3);
     }
 
     public function test_registration_is_rejected_when_the_selected_division_has_no_remaining_quota(): void
@@ -54,6 +56,16 @@ class DivisionQuotaTest extends TestCase
             'quota' => 1,
         ]);
         $this->createTestApplication($division, 'accepted', 'in_progress');
+        InternshipPeriod::create([
+            'division_id' => $division->id,
+            'year' => now()->year,
+            'quarter' => (int) ceil(now()->month / 3),
+            'month' => now()->month,
+            'monthly_quota' => 10,
+            'start_date' => now()->startOfMonth()->toDateString(),
+            'end_date' => now()->endOfMonth()->toDateString(),
+            'is_active' => true,
+        ]);
 
         $this->postJson('/api/applications/register', [
             'application_type' => 'mandiri',
@@ -62,6 +74,7 @@ class DivisionQuotaTest extends TestCase
             'nim_nisn' => '1234567890',
             'bidang' => 'Aptika',
             'institusi' => 'SMK Tabalong',
+            'jenjang' => 'SMK',
             'jurusan' => 'Rekayasa Perangkat Lunak',
             'hp' => '081234567890',
             'tgl_mulai' => now()->addDays(7)->toDateString(),
@@ -91,6 +104,9 @@ class DivisionQuotaTest extends TestCase
             'quarter' => (int) ceil(now()->month / 3),
             'month' => now()->month,
             'monthly_quota' => 10,
+            'start_date' => now()->startOfMonth()->toDateString(),
+            'end_date' => now()->endOfMonth()->toDateString(),
+            'is_active' => true,
         ]);
         $response = $this->postJson('/api/applications/register', [
             'application_type' => 'mandiri',
@@ -99,6 +115,7 @@ class DivisionQuotaTest extends TestCase
             'nim_nisn' => '1234567890',
             'bidang' => 'tki',
             'institusi' => 'Universitas Tabalong',
+            'jenjang' => 'Kuliah',
             'jurusan' => 'Teknik Informatika',
             'hp' => '081234567890',
             'tgl_mulai' => now()->addDays(7)->toDateString(),

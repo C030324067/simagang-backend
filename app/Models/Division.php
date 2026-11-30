@@ -58,7 +58,7 @@ class Division extends Model
 
     public function remainingQuota(): int
     {
-        $applicationsCount = $this->applications()->countsTowardsQuota()->count();
+        $applicationsCount = $this->activeApplications()->count();
 
         return max(0, (int) $this->quota - $applicationsCount);
     }
@@ -75,9 +75,6 @@ class Division extends Model
 
     public function activeApplications(): HasMany
     {
-        return $this->applications()
-            ->where('final_status', 'accepted')
-            ->whereDate('end_date', '>=', now(config('app.timezone'))->toDateString())
-            ->whereHas('user', fn ($query) => $query->where('is_active', true));
+        return $this->applications()->activeInternships();
     }
 }

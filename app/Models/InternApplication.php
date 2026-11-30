@@ -182,6 +182,7 @@ class InternApplication extends Model
     public function scopeActiveInternships(Builder $query): Builder
     {
         return $query->where('final_status', 'accepted')
+            ->where('status', '!=', 'completed')
             ->whereIn('internship_status', ['in_progress', 'active'])
             ->whereDate('end_date', '>=', now(config('app.timezone'))->toDateString())
             ->whereDoesntHave('certificate')
@@ -192,7 +193,6 @@ class InternApplication extends Model
 
     public function scopeCountsTowardsQuota(Builder $query): Builder
     {
-        return $query->where('final_status', 'accepted')
-            ->whereDate('end_date', '>=', now(config('app.timezone'))->toDateString());
+        return $query->activeInternships();
     }
 }

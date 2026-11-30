@@ -79,25 +79,15 @@ class RegisterApplicationController extends Controller
         }
 
         $registrationDate = now(config('app.timezone'));
-        $hasOpenPeriod = InternshipPeriod::query()
-            ->where('division_id', $division->id)
-            ->where('is_active', true)
-            ->whereDate('start_date', '<=', $registrationDate->toDateString())
-            ->whereDate('end_date', '>=', $registrationDate->toDateString())
-            ->exists();
-
-        if (! $hasOpenPeriod && $division->remainingQuota() <= 0) {
-            return response()->json([
-                'message' => 'Kuota bidang yang dipilih sudah penuh.',
-                'errors' => ['bidang' => ['Kuota bidang ini sudah penuh. Silakan pilih bidang lain.']],
-            ], 422);
-        }
-
         $stored = [];
         DB::beginTransaction();
         try {
+            $lockedDivision = Division::query()
+                ->whereKey($division->id)
+                ->lockForUpdate()
+                ->firstOrFail();
             $period = InternshipPeriod::query()
-                ->where('division_id', $division->id)
+                ->where('division_id', $lockedDivision->id)
                 ->where('is_active', true)
                 ->whereDate('start_date', '<=', $registrationDate->toDateString())
                 ->whereDate('end_date', '>=', $registrationDate->toDateString())
@@ -133,6 +123,15 @@ class RegisterApplicationController extends Controller
                 ], 422);
             }
 
+            if ($lockedDivision->remainingQuota() <= 0) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'Kuota peserta aktif untuk bidang yang dipilih sudah penuh.',
+                    'errors' => ['bidang' => ['Kuota peserta aktif bidang ini sudah penuh. Silakan pilih bidang lain.']],
+                ], 422);
+            }
+
             $user = User::create([
                 'name' => $validated['nama'],
                 'email' => $validated['email'],
@@ -165,6 +164,7 @@ class RegisterApplicationController extends Controller
                 'transcript_path' => $validated['application_type'] === 'mandiri' ? $stored['b3'] : null,
                 'student_card_path' => $stored['b4'],
                 'status' => 'pending_kepegawaian',
+                'internship_status' => 'pending',
                 'start_date' => $validated['tgl_mulai'],
                 'end_date' => $validated['tgl_selesai'],
                 'division_id' => $division?->id,

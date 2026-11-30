@@ -135,11 +135,24 @@ export default function RegisterApplicationPage({ onLogin, onBack, onSubmitted }
       {key === 'bidang' ? <select id={key} className={`input ${errors[key] ? 'invalid' : ''}`} value={form[key]} onChange={change}>
         <option value="">Pilih bidang</option>{divisions.map((division) => {
           const periodDivision = periodDivisions.find((item) => item.code === division.code);
-          const isMonthlyFull = ['full', 'division_full'].includes(periodDivision?.availability_status);
+          const isMonthlyFull = periodDivision?.availability_status === 'full';
+          const isDivisionFull = periodDivision?.availability_status === 'division_full';
           const isUnconfigured = !periodDivision?.configured;
           const isFull = isMonthlyFull || isUnconfigured || !periodDivision?.can_register;
           const isNotStarted = periodDivision?.availability_status === 'before_start';
-          return <option key={division.id} value={division.code} disabled={isFull}>{division.name}{isMonthlyFull ? ' - Kuota penuh' : isNotStarted ? ` - Dibuka ${periodDivision.start_date}` : isUnconfigured || !periodDivision?.can_register ? ' - Periode belum dibuka' : ` - Sisa kuota: ${periodDivision.remaining_quota}/${periodDivision.monthly_quota}`}</option>;
+          const unavailableLabel = isMonthlyFull
+            ? ' - Kuota pendaftaran penuh'
+            : isDivisionFull
+              ? ' - Kapasitas peserta aktif penuh'
+              : isNotStarted
+                ? ` - Dibuka ${periodDivision.start_date}`
+                : isUnconfigured || !periodDivision?.can_register
+                  ? ' - Periode belum dibuka'
+                  : '';
+          const quotaLabel = periodDivision?.can_register
+            ? ` - Sisa pendaftar: ${periodDivision.remaining_quota}/${periodDivision.max_quota}; kapasitas aktif: ${periodDivision.division_remaining_quota}/${periodDivision.division_quota}`
+            : unavailableLabel;
+          return <option key={division.id} value={division.code} disabled={isFull}>{division.name}{quotaLabel}</option>;
         })}
       </select> : <input id={key} className={`input ${errors[key] ? 'invalid' : ''}`} type={type} value={form[key]} onChange={change} {...props} />}
       {key === 'bidang' && form[key] && (() => {

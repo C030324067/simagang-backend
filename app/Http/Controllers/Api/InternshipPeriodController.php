@@ -42,14 +42,12 @@ class InternshipPeriodController extends Controller
                 $period = $periods->get($division->id);
                 $applicationsCount = $period?->applicationsCount() ?? InternApplication::query()
                     ->where('division_id', $division->id)
-                    ->countsTowardsQuota()
                     ->where('created_at', '>=', $now->copy()->startOfMonth())
                     ->where('created_at', '<', $now->copy()->startOfMonth()->addMonth())
                     ->count();
-                $activeInternsCount = InternApplication::query()
-                    ->where('division_id', $division->id)
-                    ->countsTowardsQuota()
-                    ->count();
+                $activeInternsCount = (int) $division->active_applications_count;
+                $maxQuota = $period?->monthly_quota ?? $division->quota;
+                $divisionRemainingQuota = max(0, (int) $division->quota - $activeInternsCount);
                 $status = $period?->registrationStatus($now, $applicationsCount) ?? 'not_configured';
                 $isWithinRegistrationDates = $period?->start_date !== null
                     && $period?->end_date !== null
@@ -58,6 +56,10 @@ class InternshipPeriodController extends Controller
 
                 if ($status === 'open' && ! $isWithinRegistrationDates) {
                     $status = 'not_configured';
+                }
+
+                if ($status === 'open' && $divisionRemainingQuota === 0) {
+                    $status = 'division_full';
                 }
 
                 return [
@@ -71,8 +73,10 @@ class InternshipPeriodController extends Controller
                     'is_active' => $period?->is_active ?? false,
                     'registered_count' => $applicationsCount,
                     'active_interns_count' => $activeInternsCount,
-                    'max_quota' => $period?->monthly_quota ?? $division->quota,
-                    'remaining_quota' => max(0, ($period?->monthly_quota ?? $division->quota) - $activeInternsCount),
+                    'max_quota' => $maxQuota,
+                    'remaining_quota' => max(0, $maxQuota - $applicationsCount),
+                    'division_quota' => (int) $division->quota,
+                    'division_remaining_quota' => $divisionRemainingQuota,
                     'is_closed' => $period?->isClosed($applicationsCount) ?? false,
                     'availability_status' => $status,
                     'can_register' => $status === 'open',

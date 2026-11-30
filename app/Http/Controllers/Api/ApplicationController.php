@@ -197,6 +197,7 @@ class ApplicationController extends Controller
             'status_kabid' => 'pending',
             'status_kadis' => 'pending',
             'final_status' => 'in_review',
+            'internship_status' => 'pending',
             'status' => 'pending_kepegawaian',
         ]);
 
@@ -571,7 +572,7 @@ class ApplicationController extends Controller
                 return $this->errorResponse('Pengajuan tidak lagi menunggu verifikasi kepegawaian.', 422);
             }
 
-            if ($isApproval && ! $this->divisionHasRemainingQuota((int) $validated['division_id'])) {
+            if ($isApproval && ! $this->divisionHasRemainingQuota((int) $validated['division_id'], true)) {
                 return $this->errorResponse('Kuota untuk bidang ini sudah penuh.', 422);
             }
 
@@ -1127,9 +1128,13 @@ class ApplicationController extends Controller
         ]);
     }
 
-    private function divisionHasRemainingQuota(int $divisionId): bool
+    private function divisionHasRemainingQuota(int $divisionId, bool $lockForUpdate = false): bool
     {
-        $division = Division::query()->find($divisionId);
+        $query = Division::query();
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+        $division = $query->find($divisionId);
 
         return $division !== null && $division->remainingQuota() > 0;
     }

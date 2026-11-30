@@ -214,6 +214,56 @@ class ApplicationApprovalWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_kepegawaian_can_forward_when_completed_internships_freed_division_quota(): void
+    {
+        $this->division->update(['quota' => 6]);
+
+        foreach (['completed', 'completed', 'completed', 'completed', 'in_progress', 'in_progress'] as $internshipStatus) {
+            $participant = User::factory()->create([
+                'role' => 'intern',
+                'status_akun' => 'approved',
+                'is_active' => true,
+                'division_id' => $this->division->id,
+            ]);
+            InternApplication::create([
+                'user_id' => $participant->id,
+                'application_type' => 'mandiri',
+                'institution_name' => 'Universitas Contoh',
+                'start_date' => Carbon::today()->subDays(10)->toDateString(),
+                'end_date' => Carbon::today()->addDays(30)->toDateString(),
+                'division_id' => $this->division->id,
+                'status' => 'accepted',
+                'status_kepegawaian' => 'approved',
+                'status_kabid' => 'approved',
+                'status_kadis' => 'approved',
+                'final_status' => 'accepted',
+                'internship_status' => $internshipStatus,
+            ]);
+        }
+
+        $application = InternApplication::create([
+            'user_id' => $this->intern->id,
+            'application_type' => 'mandiri',
+            'institution_name' => 'Politeknik Contoh',
+            'start_date' => Carbon::today()->addDays(5)->toDateString(),
+            'end_date' => Carbon::today()->addDays(60)->toDateString(),
+            'status' => 'pending_kepegawaian',
+            'status_kepegawaian' => 'pending',
+            'status_kabid' => 'pending',
+            'status_kadis' => 'pending',
+            'final_status' => 'in_review',
+        ]);
+
+        $this->actingAs($this->kepegawaian, 'sanctum')
+            ->putJson("/api/applications/{$application->id}/approve-kepegawaian", [
+                'status' => 'approved',
+                'division_id' => $this->division->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_kabid')
+            ->assertJsonPath('data.status_kepegawaian', 'approved');
+    }
+
     public function test_kepegawaian_endpoint_accepts_review_kabid_and_records_a_single_transition(): void
     {
         $application = InternApplication::create([
