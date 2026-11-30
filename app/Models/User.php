@@ -87,6 +87,21 @@ class User extends Authenticatable
             : null;
     }
 
+    public function getPositionAttribute(?string $value): ?string
+    {
+        if ($value === null) {
+            return $value;
+        }
+
+        return match (mb_strtolower(trim($value))) {
+            'kabid ikp', 'kabid informasi & komunikasi publik', 'kabid informasi dan komunikasi publik' => 'Kepala Bidang Informasi dan Komunikasi Publik',
+            'kabid statistik', 'kabid pengelolaan data & statistik daerah', 'kepala bidang pengelolaan data & statistik daerah' => 'Kepala Bidang Statistik',
+            'kabid aptika', 'kabid e-government & aplikasi', 'kepala bidang e-government & aplikasi' => 'Kepala Bidang Aplikasi Informatika',
+            'kabid tki', 'kabid telekomunikasi & keamanan informasi' => 'Kepala Bidang Telekomunikasi dan Keamanan Informasi',
+            default => $value,
+        };
+    }
+
     public function division(): BelongsTo
     {
         return $this->belongsTo(Division::class);

@@ -24,7 +24,7 @@ class MentorSeederTest extends TestCase
             'nip' => '198410022011012010',
             'email' => 'kabid.ikp@diskominfo.go.id',
             'name' => 'Eka Rismawina, SP., MP',
-            'position' => 'Kabid IKP',
+            'position' => 'Kepala Bidang Informasi dan Komunikasi Publik',
             'role' => 'kabid',
             'division_id' => $ikpId,
         ]);
@@ -32,7 +32,7 @@ class MentorSeederTest extends TestCase
             'nip' => '197701121997031005',
             'email' => 'kabid.tki@diskominfo.go.id',
             'name' => 'Mahdiani Fauzi, S.Sos',
-            'position' => 'Kabid TKI',
+            'position' => 'Kepala Bidang Telekomunikasi dan Keamanan Informasi',
             'role' => 'kabid',
             'division_id' => $tkiId,
         ]);

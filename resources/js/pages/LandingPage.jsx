@@ -35,7 +35,7 @@ function SocialIcon({ name }) {
 
 // Foto untuk masing-masing bidang (4 Bidang Utama)
 const divisionPortraits = {
-  ikp: '/images/pimpinan/kabid-ikp.png',
+  ikp: '/images/pimpinan/kabid-ikp.png?v=551563F54F68',
   aptika: '/images/pimpinan/kabid-aptika.png',
   statistik: '/images/pimpinan/kabid-statistik.png',
   tki: '/images/pimpinan/kabid-tki.png',
@@ -273,7 +273,7 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
               <div className="group p-8 md:p-10 rounded-3xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-xl hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center relative overflow-hidden">
                 <div className="relative p-2 rounded-full mb-5 bg-[#e0f2fe] group-hover:bg-white transition-colors shadow-inner">
                   <ProfilePhoto 
-                    src="/images/pimpinan/kadis.png" 
+                    src="/images/pimpinan/kadis.png?v=5AE68C23F2D8"
                     alt="Foto Kepala Dinas" 
                     initials="ES" 
                     className="w-32 h-32 md:w-36 md:h-36 rounded-full object-cover border-4 border-white shadow-md" 
@@ -347,7 +347,7 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
                   <div className="group p-6 rounded-2xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-md hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center">
                     <div className="relative p-1.5 rounded-full mb-3 bg-[#e0f2fe] group-hover:bg-white transition-colors">
                       <ProfilePhoto 
-                        src="/images/pimpinan/kabid-ikp.png" 
+                        src="/images/pimpinan/kabid-ikp.png?v=551563F54F68"
                         alt="Foto Kepala Bidang Informasi dan Komunikasi Publik"
                         initials="ER" 
                         className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-sm" 
