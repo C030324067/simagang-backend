@@ -41,11 +41,13 @@ const divisionPortraits = {
   tki: '/images/pimpinan/kabid-tki.png',
 };
 
-// Identitas pada landing page mengikuti penempatan resmi Kabid per bidang.
-// Nilai ini juga mencegah data akun Kabid lama/duplikat memasangkan nama ke foto bidang lain.
+// Identitas pada landing page mengikuti penempatan resmi Kepala Bidang per bidang.
+// Nilai ini juga mencegah data akun lama/duplikat memasangkan nama ke foto bidang lain.
 const landingKabidProfiles = {
-  ikp: { name: 'Eka Rismawina, SP., MP', position: 'Kabid IKP' },
-  aptika: { name: 'M. Zainaini, S.Kom, M.T', position: 'Kabid Aptika' },
+  ikp: { name: 'Eka Rismawina, SP., MP', position: 'Kepala Bidang Informasi dan Komunikasi Publik' },
+  statistik: { name: 'Muhammad Tabrani, S.Si, M.M', position: 'Kepala Bidang Statistik' },
+  aptika: { name: 'M. Zainaini, S.Kom, M.T', position: 'Kepala Bidang Aplikasi Informatika' },
+  tki: { name: 'Mahdiani Fauzi, S.Sos', position: 'Kepala Bidang Telekomunikasi dan Keamanan Informasi' },
 };
 
 const divisionOrder = ['ikp', 'statistik', 'aptika', 'tki'];
@@ -310,7 +312,7 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
               <div className="w-0.5 h-10 bg-[#38bdf8]/60"></div>
             </div>
 
-            {/* 2. KABID (4 BIDANG UTAMA) */}
+            {/* 2. KEPALA BIDANG (4 BIDANG UTAMA) */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 max-w-7xl mx-auto">
               {filteredDivisions.length > 0 ? filteredDivisions.map((division) => {
                 const divisionCode = String(division.code || division.slug || '').toLowerCase();
@@ -337,67 +339,58 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
                   <p className="text-xs font-bold mb-3 text-[#64748b] group-hover:text-[#0284c7] transition-colors">
                     {kabidPosition}
                   </p>
-                  <p className="text-xs leading-relaxed border-t border-[#f1f5f9] pt-3 w-full text-left text-[#64748b] group-hover:border-[#bae6fd] group-hover:text-[#334155] transition-colors">
-                    {division.description || 'Informasi bidang belum tersedia.'}
-                  </p>
                 </div>
               );
               }) : (
                 <>
-                  {/* Fallback Kabid IKP */}
+                  {/* Fallback Kepala Bidang IKP */}
                   <div className="group p-6 rounded-2xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-md hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center">
                     <div className="relative p-1.5 rounded-full mb-3 bg-[#e0f2fe] group-hover:bg-white transition-colors">
                       <ProfilePhoto 
                         src="/images/pimpinan/kabid-ikp.png" 
-                        alt="Foto Kabid IKP" 
+                        alt="Foto Kepala Bidang Informasi dan Komunikasi Publik"
                         initials="ER" 
                         className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-sm" 
                       />
                     </div>
                     <span className="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold mb-2.5 bg-[#e0f2fe] text-[#0284c7] group-hover:bg-white group-hover:text-[#0369a1] transition-colors">
-                      Bidang IKP
+                      Bidang Informasi dan Komunikasi Publik
                     </span>
                     <h4 className="text-base font-extrabold mb-1 text-[#0f172a] group-hover:text-[#0c4a6e] transition-colors">
                       Eka Rismawina, S.P., M.P.
                     </h4>
                     <p className="text-xs font-bold mb-3 text-[#64748b] group-hover:text-[#0284c7] transition-colors">
-                      Kabid Informasi & Komunikasi Publik
-                    </p>
-                    <p className="text-xs leading-relaxed border-t border-[#f1f5f9] pt-3 w-full text-left text-[#64748b] group-hover:border-[#bae6fd] group-hover:text-[#334155] transition-colors">
-                      Mengurusi kemitraan media, pengelolaan pengaduan masyarakat seperti SP4N-LAPOR, PPID, serta diseminasi informasi publik.
+                      Kepala Bidang Informasi dan Komunikasi Publik
                     </p>
                   </div>
 
-                  {/* Fallback Kabid APTIKA */}
+                  {/* Fallback Kepala Bidang APTIKA */}
                   <div className="group p-6 rounded-2xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-md hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center">
                     <div className="relative p-1.5 rounded-full mb-3 bg-[#e0f2fe] group-hover:bg-white transition-colors">
                       <ProfilePhoto 
                         src="/images/pimpinan/kabid-aptika.png" 
-                        alt="Foto Kabid APTIKA" 
+                        alt="Foto Kepala Bidang Aplikasi Informatika"
                         initials="MZ" 
                         className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-sm" 
                       />
                     </div>
                     <span className="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold mb-2.5 bg-[#e0f2fe] text-[#0284c7] group-hover:bg-white group-hover:text-[#0369a1] transition-colors">
-                      Bidang APTIKA
+                      Bidang Aplikasi Informatika
                     </span>
                     <h4 className="text-base font-extrabold mb-1 text-[#0f172a] group-hover:text-[#0c4a6e] transition-colors">
                       Muhammad Zainaini, S.Kom., M.T.
                     </h4>
                     <p className="text-xs font-bold mb-3 text-[#64748b] group-hover:text-[#0284c7] transition-colors">
-                      Kabid E-Government & Aplikasi
-                    </p>
-                    <p className="text-xs leading-relaxed border-t border-[#f1f5f9] pt-3 w-full text-left text-[#64748b] group-hover:border-[#bae6fd] group-hover:text-[#334155] transition-colors">
-                      Mengurusi tata kelola SPBE, pengembangan aplikasi daerah, infrastruktur TIK, dan program prioritas 1 Desa 1 Wi-Fi.
+                      Kepala Bidang Aplikasi Informatika
                     </p>
                   </div>
 
-                  {/* Fallback Kabid Statistik */}
+                  {/* Fallback Kepala Bidang Statistik */}
                   <div className="group p-6 rounded-2xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-md hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center">
                     <div className="relative p-1.5 rounded-full mb-3 bg-[#e0f2fe] group-hover:bg-white transition-colors">
                       <ProfilePhoto 
                         src="/images/pimpinan/kabid-statistik.png" 
-                        alt="Foto Kabid Statistik" 
+                        alt="Foto Kepala Bidang Statistik"
                         initials="MT" 
                         className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-sm" 
                       />
@@ -409,34 +402,28 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
                       Muhammad Tabrani, S.Si, M.M.
                     </h4>
                     <p className="text-xs font-bold mb-3 text-[#64748b] group-hover:text-[#0284c7] transition-colors">
-                      Kabid Pengelolaan Data & Statistik Daerah
-                    </p>
-                    <p className="text-xs leading-relaxed border-t border-[#f1f5f9] pt-3 w-full text-left text-[#64748b] group-hover:border-[#bae6fd] group-hover:text-[#334155] transition-colors">
-                      Mengelola data dan statistik sektoral daerah, integrasi Satu Data Indonesia/Daerah, serta pengelolaan portal data daerah.
+                      Kepala Bidang Statistik
                     </p>
                   </div>
 
-                  {/* Fallback Kabid TKI */}
+                  {/* Fallback Kepala Bidang TKI */}
                   <div className="group p-6 rounded-2xl bg-white border border-[#bae6fd]/80 text-[#0f172a] shadow-sm hover:shadow-md hover:bg-gradient-to-b hover:from-[#e0f2fe] hover:to-[#bae6fd]/70 hover:border-[#7dd3fc] hover:scale-[1.01] transition-all duration-300 flex flex-col items-center text-center">
                     <div className="relative p-1.5 rounded-full mb-3 bg-[#e0f2fe] group-hover:bg-white transition-colors">
                       <ProfilePhoto 
                         src="/images/pimpinan/kabid-tki.png" 
-                        alt="Foto Kabid TKI" 
+                        alt="Foto Kepala Bidang Telekomunikasi dan Keamanan Informasi"
                         initials="MF" 
                         className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-sm" 
                       />
                     </div>
                     <span className="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold mb-2.5 bg-[#e0f2fe] text-[#0284c7] group-hover:bg-white group-hover:text-[#0369a1] transition-colors">
-                      Bidang TKI
+                      Bidang Telekomunikasi dan Keamanan Informasi
                     </span>
                     <h4 className="text-base font-extrabold mb-1 text-[#0f172a] group-hover:text-[#0c4a6e] transition-colors">
                       Mahdiani Fauzi, S.T.
                     </h4>
                     <p className="text-xs font-bold mb-3 text-[#64748b] group-hover:text-[#0284c7] transition-colors">
-                      Kabid Telekomunikasi & Keamanan Informasi
-                    </p>
-                    <p className="text-xs leading-relaxed border-t border-[#f1f5f9] pt-3 w-full text-left text-[#64748b] group-hover:border-[#bae6fd] group-hover:text-[#334155] transition-colors">
-                      Mengurusi infrastruktur jaringan telekomunikasi, persandian, dan keamanan informasi daerah.
+                      Kepala Bidang Telekomunikasi dan Keamanan Informasi
                     </p>
                   </div>
                 </>
