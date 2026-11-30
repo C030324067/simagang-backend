@@ -218,7 +218,7 @@ class ApplicationApprovalWorkflowTest extends TestCase
     {
         $this->division->update(['quota' => 6]);
 
-        foreach (['completed', 'completed', 'completed', 'completed', 'in_progress', 'in_progress'] as $internshipStatus) {
+        foreach (['legacy_completed', 'legacy_completed', 'completed', 'completed', 'in_progress', 'in_progress'] as $internshipStatus) {
             $participant = User::factory()->create([
                 'role' => 'intern',
                 'status_akun' => 'approved',
@@ -232,14 +232,20 @@ class ApplicationApprovalWorkflowTest extends TestCase
                 'start_date' => Carbon::today()->subDays(10)->toDateString(),
                 'end_date' => Carbon::today()->addDays(30)->toDateString(),
                 'division_id' => $this->division->id,
-                'status' => 'accepted',
+                'status' => $internshipStatus === 'legacy_completed' ? 'completed' : 'accepted',
                 'status_kepegawaian' => 'approved',
                 'status_kabid' => 'approved',
                 'status_kadis' => 'approved',
                 'final_status' => 'accepted',
-                'internship_status' => $internshipStatus,
+                'internship_status' => $internshipStatus === 'legacy_completed' ? 'in_progress' : $internshipStatus,
             ]);
         }
+
+        $this->getJson('/api/divisions')
+            ->assertOk()
+            ->assertJsonPath('data.0.quota', 6)
+            ->assertJsonPath('data.0.active_applications_count', 2)
+            ->assertJsonPath('data.0.remaining_quota', 4);
 
         $application = InternApplication::create([
             'user_id' => $this->intern->id,

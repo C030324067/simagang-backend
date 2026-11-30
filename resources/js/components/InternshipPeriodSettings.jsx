@@ -110,7 +110,7 @@ export default function InternshipPeriodSettings({ divisions }) {
     <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-6 shadow-xs">
       <div>
         <h3 className="text-lg font-bold text-[#0F2942]">Pengaturan Kuota Periode Magang</h3>
-        <p className="mt-1 text-sm text-slate-500">Tetapkan kuota pendaftaran untuk setiap divisi, bulan, dan triwulan. Periode tanpa pengaturan tidak menerima pendaftaran.</p>
+        <p className="mt-1 text-sm text-slate-500">Pendaftar menghitung seluruh pengajuan dalam rentang tanggal periode, termasuk yang sudah ditolak. Kapasitas aktif terpisah dan hanya menghitung peserta yang sedang magang.</p>
       </div>
 
       {notice && (
@@ -173,28 +173,34 @@ export default function InternshipPeriodSettings({ divisions }) {
         <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Belum ada pengaturan kuota periode.</p>
       ) : (
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-3 py-3">Divisi</th><th className="px-3 py-3">Periode</th><th className="px-3 py-3">Tanggal pendaftaran</th><th className="px-3 py-3">Kuota</th><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th>
+                <th className="px-3 py-3">Divisi</th><th className="px-3 py-3">Periode</th><th className="px-3 py-3">Tanggal pendaftaran</th><th className="px-3 py-3">Kuota pendaftar</th><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Kuota peserta aktif</th><th className="px-3 py-3">Pemagang aktif</th><th className="px-3 py-3">Sisa kapasitas aktif</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {periods.map((period) => (
-                <tr key={period.id}>
-                  <td className="px-3 py-3 font-medium">{period.division?.name}</td>
-                  <td className="px-3 py-3">{monthNames[period.month - 1]} {period.year} · Triwulan {period.quarter}</td>
-                  <td className="px-3 py-3">{period.start_date || 'Tanpa batas'} – {period.end_date || 'Tanpa batas'}</td>
-                  <td className="px-3 py-3">{period.monthly_quota}</td>
-                  <td className="px-3 py-3">{period.registered_count}</td>
-                  <td className="px-3 py-3">{!period.is_active ? 'Nonaktif' : period.is_closed ? 'Kuota penuh' : period.availability_status === 'before_start' ? 'Belum dibuka' : period.availability_status === 'after_end' ? 'Tanggal berakhir' : 'Aktif'}</td>
-                  <td className="px-3 py-3">
-                    <button type="button" onClick={() => remove(period)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">
-                      <Trash2 className="h-3.5 w-3.5" /> Hapus
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {periods.map((period) => {
+                const division = divisions.find((item) => Number(item.id) === Number(period.division_id));
+                return (
+                  <tr key={period.id}>
+                    <td className="px-3 py-3 font-medium">{period.division?.name}</td>
+                    <td className="px-3 py-3">{monthNames[period.month - 1]} {period.year} · Triwulan {period.quarter}</td>
+                    <td className="px-3 py-3">{period.start_date || 'Tanpa batas'} – {period.end_date || 'Tanpa batas'}</td>
+                    <td className="px-3 py-3">{period.monthly_quota}</td>
+                    <td className="px-3 py-3">{period.registered_count}</td>
+                    <td className="px-3 py-3">{division?.quota ?? '—'}</td>
+                    <td className="px-3 py-3">{division?.active_applications_count ?? '—'}</td>
+                    <td className="px-3 py-3">{division ? `${division.remaining_quota}/${division.quota}` : '—'}</td>
+                    <td className="px-3 py-3">{!period.is_active ? 'Nonaktif' : period.is_closed ? 'Kuota penuh' : period.availability_status === 'before_start' ? 'Belum dibuka' : period.availability_status === 'after_end' ? 'Tanggal berakhir' : 'Aktif'}</td>
+                    <td className="px-3 py-3">
+                      <button type="button" onClick={() => remove(period)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                        <Trash2 className="h-3.5 w-3.5" /> Hapus
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

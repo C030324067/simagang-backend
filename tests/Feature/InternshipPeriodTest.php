@@ -107,6 +107,54 @@ class InternshipPeriodTest extends TestCase
             ->assertJsonPath('data.divisions.0.remaining_quota', 5);
     }
 
+    public function test_period_application_count_uses_registration_date_range_in_settings_and_current_status(): void
+    {
+        $division = $this->createDivision();
+        $period = InternshipPeriod::create([
+            'division_id' => $division->id,
+            'year' => 2026,
+            'quarter' => 4,
+            'month' => 10,
+            'monthly_quota' => 6,
+            'start_date' => '2026-10-20',
+            'end_date' => '2026-11-05',
+            'is_active' => true,
+        ]);
+
+        $outsideStart = $this->createTestApplication($division);
+        $outsideStart->forceFill([
+            'status' => 'rejected',
+            'created_at' => Carbon::parse('2026-10-19 23:59:59', 'Asia/Makassar'),
+        ])->save();
+        $insideStart = $this->createTestApplication($division);
+        $insideStart->forceFill([
+            'status' => 'pending_kepegawaian',
+            'created_at' => Carbon::parse('2026-10-20 00:00:00', 'Asia/Makassar'),
+        ])->save();
+        $insideEnd = $this->createTestApplication($division);
+        $insideEnd->forceFill([
+            'status' => 'completed',
+            'created_at' => Carbon::parse('2026-11-05 23:59:59', 'Asia/Makassar'),
+        ])->save();
+        $outsideEnd = $this->createTestApplication($division);
+        $outsideEnd->forceFill([
+            'status' => 'accepted',
+            'created_at' => Carbon::parse('2026-11-06 00:00:00', 'Asia/Makassar'),
+        ])->save();
+
+        $this->assertSame(2, $period->applicationsCount());
+
+        $this->actingAs(User::factory()->create(['role' => 'admin_kepegawaian']), 'sanctum')
+            ->getJson('/api/internship-periods')
+            ->assertOk()
+            ->assertJsonPath('data.0.registered_count', 2);
+
+        $this->getJson('/api/internship-periods/current-status')
+            ->assertOk()
+            ->assertJsonPath('data.divisions.0.registered_count', 2)
+            ->assertJsonPath('data.divisions.0.remaining_quota', 4);
+    }
+
     public function test_period_registration_quota_is_separate_from_active_division_quota(): void
     {
         $division = $this->createDivision();

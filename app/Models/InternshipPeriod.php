@@ -40,8 +40,13 @@ class InternshipPeriod extends Model
     public function applicationsCount(): int
     {
         $timezone = config('app.timezone');
-        $start = Carbon::create($this->year, $this->month, 1, 0, 0, 0, $timezone);
-        $end = $start->copy()->addMonth();
+        $monthStart = Carbon::create($this->year, $this->month, 1, 0, 0, 0, $timezone);
+        $start = $this->start_date
+            ? $this->start_date->copy()->timezone($timezone)->startOfDay()
+            : $monthStart;
+        $end = $this->end_date
+            ? $this->end_date->copy()->timezone($timezone)->addDay()->startOfDay()
+            : $monthStart->copy()->addMonth();
 
         return InternApplication::query()
             ->where('division_id', $this->division_id)

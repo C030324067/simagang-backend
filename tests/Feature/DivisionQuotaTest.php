@@ -21,13 +21,16 @@ class DivisionQuotaTest extends TestCase
         $division = Division::create([
             'name' => 'Bidang Aplikasi Informatika',
             'code' => 'aptika',
-            'quota' => 3,
+            'quota' => 6,
         ]);
 
         $activeApplication = $this->createTestApplication($division, 'accepted', 'in_progress');
-        $completedApplication = $this->createTestApplication($division, 'accepted', 'in_progress');
-        $completedApplication->update(['status' => 'completed']);
-        $this->createTestApplication($division, 'accepted', 'completed');
+        $this->createTestApplication($division, 'accepted', 'in_progress');
+        $completedWithLegacyStatus = $this->createTestApplication($division, 'accepted', 'in_progress');
+        $completedWithLegacyStatus->update(['status' => 'completed']);
+        foreach (range(1, 3) as $index) {
+            $this->createTestApplication($division, 'accepted', 'completed');
+        }
         $this->createTestApplication($division, 'in_review', 'in_progress');
         User::factory()->create([
             'role' => 'intern',
@@ -37,15 +40,15 @@ class DivisionQuotaTest extends TestCase
 
         $this->getJson('/api/divisions')
             ->assertOk()
-            ->assertJsonPath('data.0.active_applications_count', 1)
-            ->assertJsonPath('data.0.remaining_quota', 2);
+            ->assertJsonPath('data.0.active_applications_count', 2)
+            ->assertJsonPath('data.0.remaining_quota', 4);
 
         $activeApplication->user->update(['is_active' => false]);
 
         $this->getJson('/api/divisions')
             ->assertOk()
-            ->assertJsonPath('data.0.active_applications_count', 0)
-            ->assertJsonPath('data.0.remaining_quota', 3);
+            ->assertJsonPath('data.0.active_applications_count', 1)
+            ->assertJsonPath('data.0.remaining_quota', 5);
     }
 
     public function test_registration_is_rejected_when_the_selected_division_has_no_remaining_quota(): void

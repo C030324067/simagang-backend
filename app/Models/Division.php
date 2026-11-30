@@ -58,7 +58,8 @@ class Division extends Model
 
     public function remainingQuota(): int
     {
-        $applicationsCount = $this->activeApplications()->count();
+        $applicationsCount = $this->getAttribute('active_applications_count')
+            ?? $this->activeApplications()->count();
 
         return max(0, (int) $this->quota - $applicationsCount);
     }
