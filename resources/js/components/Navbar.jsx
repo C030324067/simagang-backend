@@ -418,10 +418,10 @@ export default function Navbar({ currentTab, setCurrentTab, onNavigateLogin }) {
               SIMAGANG
             </span>
             <span className="hidden text-[11px] font-medium text-slate-500 leading-tight mt-1 sm:block">
-              Sistem Informasi Magang
+              Sistem Informasi Manajemen Magang
             </span>
             <span className="hidden text-[10px] font-normal text-slate-400 leading-tight sm:block">
-              Dinas Komunikasi dan Informasi Kab.Tabalong
+              Dinas Komunikasi dan Informasi Kab. Tabalong
             </span>
           </div>
         </div>

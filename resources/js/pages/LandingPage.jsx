@@ -114,7 +114,7 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
           <div className="max-w-2xl space-y-6 bg-[#f0f9ff]/60 backdrop-blur-[2px] p-4 rounded-2xl lg:bg-transparent lg:p-0">
             
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-[#0f172a] leading-[1.15] tracking-tight">
-              Sistem Informasi Magang untuk Masa Depan{' '}
+              Sistem Informasi Manajemen Magang untuk Masa Depan{' '}
               <span className="text-[#0284c7] bg-clip-text text-transparent bg-gradient-to-r from-[#38bdf8] to-[#0284c7]">
                 yang Lebih Baik
               </span>

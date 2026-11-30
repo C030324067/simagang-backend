@@ -113,7 +113,7 @@ export default function VerifyCertificate({ defaultHash = '', onBack }) {
                 </div>
                 <h3 className="text-xl font-bold tracking-tight">SERTIFIKAT RESMI & TERVERIFIKASI</h3>
                 <p className="text-xs text-emerald-100 font-medium">
-                  Terdaftar sah dalam basis data Sistem Informasi Magang Diskominfo
+                  Terdaftar sah dalam basis data Sistem Informasi Manajemen Magang Diskominfo
                 </p>
               </div>
 
