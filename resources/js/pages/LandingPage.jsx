@@ -91,7 +91,7 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
       {/* --- NAVBAR --- */}
       <Navbar
         currentTab={activeTab}
-        setCurrentTab={scrollToSection}
+        setCurrentTab={setActiveTab}
         onNavigateLogin={onNavigateLogin}
       />
 
@@ -484,7 +484,11 @@ export default function LandingPage({ onNavigateLogin, onNavigateRegister, onNav
                     ) : isFull ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[#fef2f2] text-[#ef4444] border border-[#fee2e2]">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] inline-block"></span>
-                        Kuota penuh
+                        {periodDivision.availability_status === 'division_full'
+                          ? 'Kapasitas aktif penuh'
+                          : `Kuota pendaftar periode penuh${periodDivision.division_remaining_quota > 0
+                            ? ` · kapasitas aktif tersisa ${periodDivision.division_remaining_quota}`
+                            : ''}`}
                       </span>
                     ) : !periodDivision?.can_register ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">

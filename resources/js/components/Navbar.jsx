@@ -274,6 +274,41 @@ export default function Navbar({ currentTab, setCurrentTab, onNavigateLogin }) {
     { id: 'kontak', label: 'Kontak' },
   ];
 
+  // Keep the active menu in sync with the section below the sticky navbar.
+  useEffect(() => {
+    if (user || !setCurrentTab) return undefined;
+
+    let frame = null;
+    const syncActiveSection = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const navbarOffset = 80;
+        const atPageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if (atPageBottom) {
+          setCurrentTab('kontak');
+          return;
+        }
+
+        const sections = navItems.map((item) => document.getElementById(item.id));
+        if (sections.some((section) => !section)) return;
+        const currentSection = [...sections].reverse()
+          .find((section) => section.getBoundingClientRect().top <= navbarOffset + 48);
+
+        setCurrentTab(currentSection?.id || 'home');
+      });
+    };
+
+    syncActiveSection();
+    window.addEventListener('scroll', syncActiveSection, { passive: true });
+    window.addEventListener('resize', syncActiveSection);
+    return () => {
+      window.removeEventListener('scroll', syncActiveSection);
+      window.removeEventListener('resize', syncActiveSection);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [setCurrentTab, user]);
+
   // Fungsi helper scroll presisi dengan offset sesuai tinggi navbar (80px)
   const scrollToElement = (id) => {
     const element = document.getElementById(id);
@@ -291,29 +326,9 @@ export default function Navbar({ currentTab, setCurrentTab, onNavigateLogin }) {
 
   const handleNavClick = (e, sectionId) => {
     e.preventDefault();
-
-    if (sectionId === 'home') {
-      if (setCurrentTab) setCurrentTab('landing');
-      if (currentTab === 'landing' || !currentTab) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 100);
-      }
-      return;
-    }
-
-    // Set tab aktif
-    if (setCurrentTab) setCurrentTab(sectionId);
-
-    const element = document.getElementById(sectionId);
-    if (element) {
-      scrollToElement(sectionId);
-    } else if (setCurrentTab) {
-      setCurrentTab('landing');
-      setTimeout(() => {
-        scrollToElement(sectionId);
-      }, 100);
-    }
+    setCurrentTab?.(sectionId);
+    if (sectionId === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else scrollToElement(sectionId);
   };
 
   // Fungsi pengecekan menu aktif
