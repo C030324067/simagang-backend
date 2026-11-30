@@ -197,6 +197,65 @@ class InternshipPeriodTest extends TestCase
             ->assertJsonPath('data.total', 1);
     }
 
+    public function test_current_status_marks_active_capacity_full_and_reopens_after_internship_completion(): void
+    {
+        $division = $this->createDivision();
+        $division->update(['quota' => 1]);
+        InternshipPeriod::create([
+            'division_id' => $division->id,
+            'year' => 2026,
+            'quarter' => 4,
+            'month' => 10,
+            'monthly_quota' => 10,
+            'start_date' => '2026-10-01',
+            'end_date' => '2026-10-31',
+            'is_active' => true,
+        ]);
+        $application = $this->createTestApplication($division);
+        $application->update([
+            'status' => 'accepted',
+            'final_status' => 'accepted',
+            'internship_status' => 'in_progress',
+        ]);
+        $application->user->update([
+            'role' => 'intern',
+            'status_akun' => 'approved',
+            'is_active' => true,
+        ]);
+
+        $this->getJson('/api/internship-periods/current-status')
+            ->assertOk()
+            ->assertJsonPath('data.divisions.0.availability_status', 'division_full')
+            ->assertJsonPath('data.divisions.0.is_closed', true)
+            ->assertJsonPath('data.divisions.0.remaining_quota', 9)
+            ->assertJsonPath('data.divisions.0.division_remaining_quota', 0)
+            ->assertJsonPath('data.divisions.0.can_register', false);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin_kepegawaian']), 'sanctum')
+            ->getJson('/api/internship-periods')
+            ->assertOk()
+            ->assertJsonPath('data.0.availability_status', 'division_full')
+            ->assertJsonPath('data.0.is_closed', true)
+            ->assertJsonPath('data.0.division_remaining_quota', 0);
+
+        $application->update(['internship_status' => 'completed']);
+
+        $this->getJson('/api/internship-periods/current-status')
+            ->assertOk()
+            ->assertJsonPath('data.divisions.0.availability_status', 'open')
+            ->assertJsonPath('data.divisions.0.is_closed', false)
+            ->assertJsonPath('data.divisions.0.remaining_quota', 9)
+            ->assertJsonPath('data.divisions.0.division_remaining_quota', 1)
+            ->assertJsonPath('data.divisions.0.can_register', true);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin_kepegawaian']), 'sanctum')
+            ->getJson('/api/internship-periods')
+            ->assertOk()
+            ->assertJsonPath('data.0.availability_status', 'open')
+            ->assertJsonPath('data.0.is_closed', false)
+            ->assertJsonPath('data.0.division_remaining_quota', 1);
+    }
+
     public function test_registration_is_rejected_when_monthly_period_quota_is_full(): void
     {
         $division = $this->createDivision();

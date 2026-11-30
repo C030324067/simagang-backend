@@ -95,6 +95,53 @@ class DivisionQuotaTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'pendaftar@example.test']);
     }
 
+    public function test_registration_accepts_a_division_when_only_completed_internships_remain(): void
+    {
+        $division = Division::create([
+            'name' => 'Bidang Aplikasi Informatika',
+            'code' => 'aptika',
+            'quota' => 1,
+        ]);
+        $this->createTestApplication($division, 'accepted', 'completed');
+        InternshipPeriod::create([
+            'division_id' => $division->id,
+            'year' => now()->year,
+            'quarter' => (int) ceil(now()->month / 3),
+            'month' => now()->month,
+            'monthly_quota' => 10,
+            'start_date' => now()->startOfMonth()->toDateString(),
+            'end_date' => now()->endOfMonth()->toDateString(),
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/applications/register', [
+            'application_type' => 'mandiri',
+            'nama' => 'Pendaftar Baru',
+            'email' => 'completed-capacity@example.test',
+            'nim_nisn' => '1234567890',
+            'bidang' => 'Aptika',
+            'institusi' => 'SMK Tabalong',
+            'jenjang' => 'SMK',
+            'jurusan' => 'Rekayasa Perangkat Lunak',
+            'hp' => '081234567890',
+            'tgl_mulai' => now()->addDays(7)->toDateString(),
+            'tgl_selesai' => now()->addDays(60)->toDateString(),
+            'pw' => 'password123',
+            'pw2' => 'password123',
+            'b1' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+            'b2' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'),
+            'b3' => UploadedFile::fake()->create('transkrip.pdf', 100, 'application/pdf'),
+            'b4' => UploadedFile::fake()->image('kartu.png'),
+        ])
+            ->assertCreated()
+            ->assertJsonPath('status', 'success');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'completed-capacity@example.test',
+            'division_id' => $division->id,
+        ]);
+    }
+
     public function test_registration_accepts_the_tki_division_code_and_persists_its_assignment(): void
     {
         $this->seed(DivisionSeeder::class);

@@ -104,31 +104,30 @@ class RegisterApplicationController extends Controller
                 ], 422);
             }
 
-            if (! $period->canRegister($registrationDate)) {
+            $availabilityStatus = $period->availabilityStatus(
+                $registrationDate,
+                $period->applicationsCount(),
+                $lockedDivision->remainingQuota(),
+            );
+
+            if ($availabilityStatus !== 'open') {
                 DB::rollBack();
 
                 return response()->json([
-                    'message' => match ($period->registrationStatus($registrationDate)) {
+                    'message' => match ($availabilityStatus) {
                         'inactive' => 'Pendaftaran untuk periode ini belum dibuka.',
                         'before_start' => 'Pendaftaran untuk periode ini belum dimulai.',
                         'after_end' => 'Masa pendaftaran periode ini telah berakhir.',
+                        'division_full' => 'Kuota peserta aktif untuk bidang yang dipilih sudah penuh.',
                         default => 'Kuota pendaftaran bidang ini untuk periode berjalan sudah penuh.',
                     },
-                    'errors' => ['bidang' => [match ($period->registrationStatus($registrationDate)) {
+                    'errors' => ['bidang' => [match ($availabilityStatus) {
                         'inactive' => 'Periode pendaftaran bidang ini belum diaktifkan.',
                         'before_start' => 'Pendaftaran bidang ini belum dibuka pada tanggal tersebut.',
                         'after_end' => 'Masa pendaftaran bidang ini telah berakhir.',
+                        'division_full' => 'Kuota peserta aktif bidang ini sudah penuh. Silakan pilih bidang lain.',
                         default => 'Kuota pendaftaran bulanan bidang ini sudah penuh. Silakan pilih bidang lain.',
                     }]],
-                ], 422);
-            }
-
-            if ($lockedDivision->remainingQuota() <= 0) {
-                DB::rollBack();
-
-                return response()->json([
-                    'message' => 'Kuota peserta aktif untuk bidang yang dipilih sudah penuh.',
-                    'errors' => ['bidang' => ['Kuota peserta aktif bidang ini sudah penuh. Silakan pilih bidang lain.']],
                 ], 422);
             }
 

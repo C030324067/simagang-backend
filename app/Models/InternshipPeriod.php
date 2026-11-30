@@ -81,6 +81,20 @@ class InternshipPeriod extends Model
         return $this->isClosed($applicationsCount) ? 'full' : 'open';
     }
 
+    public function availabilityStatus(
+        ?Carbon $date = null,
+        ?int $applicationsCount = null,
+        ?int $divisionRemainingQuota = null,
+    ): string {
+        $status = $this->registrationStatus($date, $applicationsCount);
+
+        if ($status === 'open' && $divisionRemainingQuota !== null && $divisionRemainingQuota <= 0) {
+            return 'division_full';
+        }
+
+        return $status;
+    }
+
     public function canRegister(?Carbon $date = null, ?int $applicationsCount = null): bool
     {
         return $this->registrationStatus($date, $applicationsCount) === 'open';

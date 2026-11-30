@@ -48,7 +48,7 @@ class InternshipPeriodController extends Controller
                 $activeInternsCount = (int) $division->active_applications_count;
                 $maxQuota = $period?->monthly_quota ?? $division->quota;
                 $divisionRemainingQuota = max(0, (int) $division->quota - $activeInternsCount);
-                $status = $period?->registrationStatus($now, $applicationsCount) ?? 'not_configured';
+                $status = $period?->availabilityStatus($now, $applicationsCount, $divisionRemainingQuota) ?? 'not_configured';
                 $isWithinRegistrationDates = $period?->start_date !== null
                     && $period?->end_date !== null
                     && $now->toDateString() >= $period->start_date->format('Y-m-d')
@@ -56,10 +56,6 @@ class InternshipPeriodController extends Controller
 
                 if ($status === 'open' && ! $isWithinRegistrationDates) {
                     $status = 'not_configured';
-                }
-
-                if ($status === 'open' && $divisionRemainingQuota === 0) {
-                    $status = 'division_full';
                 }
 
                 return [
@@ -77,7 +73,7 @@ class InternshipPeriodController extends Controller
                     'remaining_quota' => max(0, $maxQuota - $applicationsCount),
                     'division_quota' => (int) $division->quota,
                     'division_remaining_quota' => $divisionRemainingQuota,
-                    'is_closed' => $period?->isClosed($applicationsCount) ?? false,
+                    'is_closed' => in_array($status, ['full', 'division_full'], true),
                     'availability_status' => $status,
                     'can_register' => $status === 'open',
                 ];
@@ -97,18 +93,30 @@ class InternshipPeriodController extends Controller
 
     public function index(): JsonResponse
     {
+        $divisions = Division::query()->withCount('activeApplications')->get()->keyBy('id');
         $periods = InternshipPeriod::query()
             ->with('division:id,name,code')
             ->orderByDesc('year')
             ->orderBy('month')
             ->orderBy('division_id')
             ->get()
-            ->map(fn (InternshipPeriod $period): array => [
-                ...$period->toArray(),
-                'registered_count' => $period->applicationsCount(),
-                'is_closed' => $period->isClosed(),
-                'availability_status' => $period->registrationStatus(),
-            ]);
+            ->map(function (InternshipPeriod $period) use ($divisions): array {
+                $registeredCount = $period->applicationsCount();
+                $division = $divisions->get($period->division_id);
+                $divisionRemainingQuota = $division
+                    ? $division->remainingQuota()
+                    : 0;
+                $status = $period->availabilityStatus(null, $registeredCount, $divisionRemainingQuota);
+
+                return [
+                    ...$period->toArray(),
+                    'registered_count' => $registeredCount,
+                    'is_closed' => in_array($status, ['full', 'division_full'], true),
+                    'availability_status' => $status,
+                    'division_quota' => (int) ($division?->quota ?? 0),
+                    'division_remaining_quota' => $divisionRemainingQuota,
+                ];
+            });
 
         return response()->json(['success' => true, 'data' => $periods]);
     }
