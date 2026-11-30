@@ -47,7 +47,15 @@ class ApplicationExpirationTest extends TestCase
             'status' => 'rejected',
             'status_kepegawaian' => 'rejected',
             'final_status' => 'rejected',
+            'internship_status' => 'rejected',
             'rejection_note' => InternApplication::AUTO_EXPIRATION_REJECTION_REASON,
+        ]);
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_role' => 'system',
+            'from_status' => 'pending_kepegawaian',
+            'to_status' => 'rejected',
+            'decision' => 'rejected',
         ]);
         Notification::assertSentTo($applicant, ApplicationExpiredNotification::class);
 

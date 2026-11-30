@@ -116,7 +116,17 @@ class ApplicationApprovalWorkflowTest extends TestCase
         $responseStep2->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status_kepegawaian', 'approved')
-            ->assertJsonPath('data.division_id', $this->division->id);
+            ->assertJsonPath('data.division_id', $this->division->id)
+            ->assertJsonPath('data.status', 'pending_kabid')
+            ->assertJsonPath('data.internship_status', 'pending');
+
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_id' => $this->kepegawaian->id,
+            'from_status' => 'pending_kepegawaian',
+            'to_status' => 'pending_kabid',
+            'decision' => 'approved',
+        ]);
 
         // Step 3: Kabid verifies technical placement & approves
         $responseStep3 = $this->actingAs($this->kabid, 'sanctum')
@@ -129,7 +139,9 @@ class ApplicationApprovalWorkflowTest extends TestCase
         $responseStep3->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status_kabid', 'approved')
-            ->assertJsonPath('data.mentor_id', $this->mentor->id);
+            ->assertJsonPath('data.mentor_id', $this->mentor->id)
+            ->assertJsonPath('data.status', 'pending_kadis')
+            ->assertJsonPath('data.internship_status', 'pending');
 
         $this->actingAs($this->kadis, 'sanctum')
             ->getJson('/api/applications/kadis')
@@ -148,7 +160,16 @@ class ApplicationApprovalWorkflowTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status_kadis', 'approved')
             ->assertJsonPath('data.status', 'approved_by_kadis')
-            ->assertJsonPath('data.final_status', 'in_review');
+            ->assertJsonPath('data.final_status', 'in_review')
+            ->assertJsonPath('data.internship_status', 'pending');
+
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_id' => $this->kadis->id,
+            'from_status' => 'pending_kadis',
+            'to_status' => 'approved_by_kadis',
+            'decision' => 'approved',
+        ]);
 
         // Check user division is updated
         $this->assertDatabaseHas('users', [
@@ -181,7 +202,119 @@ class ApplicationApprovalWorkflowTest extends TestCase
         $this->assertDatabaseHas('intern_applications', [
             'id' => $application->id,
             'final_status' => 'rejected',
+            'internship_status' => 'rejected',
         ]);
+
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_id' => $this->kepegawaian->id,
+            'from_status' => 'pending_kepegawaian',
+            'to_status' => 'rejected',
+            'decision' => 'rejected',
+        ]);
+    }
+
+    public function test_kepegawaian_endpoint_accepts_review_kabid_and_records_a_single_transition(): void
+    {
+        $application = InternApplication::create([
+            'user_id' => $this->intern->id,
+            'application_type' => 'mandiri',
+            'institution_name' => 'Universitas Contoh',
+            'start_date' => Carbon::today()->addDays(5)->toDateString(),
+            'end_date' => Carbon::today()->addDays(60)->toDateString(),
+            'status' => 'pending_kepegawaian',
+            'status_kepegawaian' => 'pending',
+            'status_kabid' => 'pending',
+            'status_kadis' => 'pending',
+            'final_status' => 'in_review',
+        ]);
+
+        $this->actingAs($this->kepegawaian, 'sanctum')
+            ->putJson("/api/applications/{$application->id}/approve-kepegawaian", [
+                'status' => 'review_kabid',
+                'division_id' => $this->division->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_kabid')
+            ->assertJsonPath('data.status_kepegawaian', 'approved')
+            ->assertJsonPath('data.internship_status', 'pending');
+
+        $this->assertDatabaseCount('intern_application_histories', 1);
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_id' => $this->kepegawaian->id,
+            'from_status' => 'pending_kepegawaian',
+            'to_status' => 'pending_kabid',
+            'decision' => 'approved',
+        ]);
+    }
+
+    public function test_kepegawaian_dashboard_status_transition_keeps_notes_and_history(): void
+    {
+        $applicant = User::factory()->create(['role' => 'applicant']);
+        $application = InternApplication::create([
+            'user_id' => $applicant->id,
+            'application_type' => 'mandiri',
+            'institution_name' => 'Universitas Dashboard',
+            'start_date' => Carbon::today()->addDays(5)->toDateString(),
+            'end_date' => Carbon::today()->addDays(60)->toDateString(),
+            'status' => 'pending_kepegawaian',
+            'status_kepegawaian' => 'pending',
+            'status_kabid' => 'pending',
+            'status_kadis' => 'pending',
+            'final_status' => 'in_review',
+        ]);
+
+        $this->actingAs($this->kepegawaian, 'sanctum')
+            ->putJson("/api/applications/{$application->id}/status", [
+                'status' => 'review_kabid',
+                'division_id' => $this->division->id,
+                'notes' => 'Dokumen sudah lengkap.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_kabid')
+            ->assertJsonPath('data.notes_kepegawaian', 'Dokumen sudah lengkap.');
+
+        $this->assertDatabaseHas('intern_application_histories', [
+            'intern_application_id' => $application->id,
+            'actor_id' => $this->kepegawaian->id,
+            'from_status' => 'pending_kepegawaian',
+            'to_status' => 'pending_kabid',
+            'decision' => 'approved',
+            'notes' => 'Dokumen sudah lengkap.',
+        ]);
+    }
+
+    public function test_intern_role_applications_are_visible_and_decidable_by_kabid(): void
+    {
+        $intern = User::factory()->create([
+            'role' => 'intern',
+            'division_id' => $this->division->id,
+        ]);
+        $application = InternApplication::create([
+            'user_id' => $intern->id,
+            'application_type' => 'mandiri',
+            'institution_name' => 'Politeknik Contoh',
+            'start_date' => Carbon::today()->addDays(5)->toDateString(),
+            'end_date' => Carbon::today()->addDays(60)->toDateString(),
+            'division_id' => $this->division->id,
+            'status' => 'pending_kabid',
+            'status_kepegawaian' => 'approved',
+            'status_kabid' => 'pending',
+            'status_kadis' => 'pending',
+            'final_status' => 'in_review',
+        ]);
+
+        $this->actingAs($this->kabid, 'sanctum')
+            ->getJson('/api/applications/pending-kabid')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $application->id]);
+
+        $this->putJson("/api/applications/{$application->id}/approve-kabid", [
+            'status' => 'approved',
+            'mentor_id' => $this->mentor->id,
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'pending_kadis');
     }
 
     public function test_kadis_history_lists_approved_and_rejected_kadis_decisions(): void

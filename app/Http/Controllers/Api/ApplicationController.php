@@ -344,7 +344,7 @@ class ApplicationController extends Controller
 
         if ($application->status !== 'pending_kabid'
             || ! $application->user()
-                ->where('role', 'applicant')
+                ->whereIn('role', ['applicant', 'intern'])
                 ->exists()) {
             return $this->errorResponse('Pengajuan tidak tersedia untuk penunjukan pembimbing.', 404);
         }
@@ -373,7 +373,8 @@ class ApplicationController extends Controller
     public function updateStatus(Request $request, InternApplication $application): JsonResponse
     {
         $user = $request->user();
-        $approvingAsKabid = $user->role === 'kabid'
+        $actorRole = $user->activeRole();
+        $approvingAsKabid = $actorRole === 'kabid'
             && in_array($request->input('status'), ['pending_kadis', 'review_kadis'], true);
         $mentorRule = Rule::exists('users', 'id')->where(function ($query) use ($user): void {
             $query->where('division_id', $user->division_id)
@@ -384,10 +385,11 @@ class ApplicationController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::in(['pending_kabid', 'review_kabid', 'pending_kadis', 'review_kadis', 'approved_by_kadis', 'approved_kadis', 'rejected'])],
             'rejection_note' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:1000'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'mentor_id' => [
                 Rule::requiredIf($approvingAsKabid),
-                Rule::prohibitedIf($user->role !== 'kabid'),
+                Rule::prohibitedIf($actorRole !== 'kabid'),
                 'nullable',
                 'integer',
                 $mentorRule,
@@ -401,7 +403,7 @@ class ApplicationController extends Controller
             default => $validated['status'],
         };
         $isRejection = $nextStatus === 'rejected';
-        $expectedTransition = match ($user->role) {
+        $expectedTransition = match ($actorRole) {
             'admin_kepegawaian' => $application->status === 'pending_kepegawaian'
                 && ($isRejection || ($nextStatus === 'pending_kabid' && ! empty($validated['division_id']))),
             'kabid' => in_array($application->status, ['pending_kabid', 'review_kabid'], true)
@@ -415,22 +417,22 @@ class ApplicationController extends Controller
             return $this->errorResponse('Transisi status tidak diizinkan untuk peran atau status aplikasi saat ini.', 422);
         }
 
-        if ($user->role === 'kabid'
+        if ($actorRole === 'kabid'
             && (! $user->division_id || (int) $application->division_id !== (int) $user->division_id)) {
             return $this->errorResponse('Aplikasi ini berada di luar bidang Anda.', 403);
         }
 
-        if ($user->role === 'kabid'
+        if ($actorRole === 'kabid'
             && ! $application->user()
-                ->where('role', 'applicant')
+                ->whereIn('role', ['applicant', 'intern'])
                 ->where('division_id', $user->division_id)
                 ->exists()) {
             return $this->errorResponse('Pengajuan pemohon tidak ditemukan.', 404);
         }
 
-        if (($user->role === 'admin_kepegawaian' && $nextStatus === 'pending_kabid')
-            || ($user->role === 'kabid' && $nextStatus === 'pending_kadis')) {
-            $divisionId = $user->role === 'admin_kepegawaian'
+        if (($actorRole === 'admin_kepegawaian' && $nextStatus === 'pending_kabid')
+            || ($actorRole === 'kabid' && $nextStatus === 'pending_kadis')) {
+            $divisionId = $actorRole === 'admin_kepegawaian'
                 ? (int) $validated['division_id']
                 : (int) $application->division_id;
 
@@ -439,31 +441,54 @@ class ApplicationController extends Controller
             }
         }
 
-        DB::transaction(function () use ($application, $user, $validated, $nextStatus, $isRejection): void {
+        DB::transaction(function () use ($application, $user, $actorRole, $validated, $nextStatus, $isRejection): void {
             $lockedApplication = InternApplication::query()->lockForUpdate()->findOrFail($application->id);
             if ($lockedApplication->status !== $application->status) {
                 abort(409, 'Status aplikasi telah berubah. Muat ulang antrean.');
             }
 
-            $changes = ['status' => $nextStatus];
+            $stageIsReady = match ($actorRole) {
+                'admin_kepegawaian' => $lockedApplication->status_kepegawaian === 'pending',
+                'kabid' => $lockedApplication->status_kepegawaian === 'approved'
+                    && $lockedApplication->status_kabid === 'pending',
+                'kadis' => $lockedApplication->status_kepegawaian === 'approved'
+                    && $lockedApplication->status_kabid === 'approved'
+                    && $lockedApplication->status_kadis === 'pending',
+                default => false,
+            };
+            abort_unless($stageIsReady, 422, 'Status verifikasi antar-tahap tidak konsisten.');
+
+            $fromStatus = $lockedApplication->status;
+            $notes = $validated['notes'] ?? $validated['rejection_note'] ?? null;
+            $decidedAt = now();
+            $changes = [
+                'status' => $nextStatus,
+                'final_status' => $isRejection ? 'rejected' : 'in_review',
+                'internship_status' => $isRejection ? 'rejected' : 'pending',
+                'rejection_stage' => $isRejection ? match ($actorRole) {
+                    'admin_kepegawaian' => 'kepegawaian',
+                    'kabid' => 'kabid',
+                    'kadis' => 'kadis',
+                    default => null,
+                } : null,
+            ];
             if ($isRejection) {
-                $changes['rejection_note'] = $validated['rejection_note'] ?? null;
-                $changes['final_status'] = 'rejected';
-                $changes += match ($user->role) {
+                $changes['rejection_note'] = $validated['rejection_note'] ?? $notes;
+                $changes += match ($actorRole) {
                     'admin_kepegawaian' => [
                         'status_kepegawaian' => 'rejected',
                         'verified_by_kepegawaian' => $user->id,
-                        'notes_kepegawaian' => $validated['rejection_note'] ?? 'Pengajuan ditolak oleh Kepegawaian.',
+                        'notes_kepegawaian' => $notes ?? 'Pengajuan ditolak oleh Kepegawaian.',
                     ],
                     'kabid' => [
                         'status_kabid' => 'rejected',
                         'verified_by_kabid' => $user->id,
-                        'notes_kabid' => $validated['rejection_note'] ?? 'Pengajuan ditolak oleh peninjau bidang.',
+                        'notes_kabid' => $notes ?? 'Pengajuan ditolak oleh peninjau bidang.',
                     ],
                     'kadis' => [
                         'status_kadis' => 'rejected',
                         'verified_by_kadis' => $user->id,
-                        'notes_kadis' => $validated['rejection_note'] ?? 'Pengajuan ditolak oleh Kadis.',
+                        'notes_kadis' => $notes ?? 'Pengajuan ditolak oleh Kadis.',
                     ],
                     default => [],
                 };
@@ -472,26 +497,36 @@ class ApplicationController extends Controller
                     'division_id' => $validated['division_id'],
                     'status_kepegawaian' => 'approved',
                     'verified_by_kepegawaian' => $user->id,
-                    'notes_kepegawaian' => 'Berkas diteruskan ke peninjauan bidang.',
+                    'notes_kepegawaian' => $notes ?? 'Berkas diteruskan ke peninjauan bidang.',
                 ];
                 $lockedApplication->user()->update(['division_id' => $validated['division_id']]);
             } elseif ($nextStatus === 'pending_kadis') {
                 $changes += [
                     'status_kabid' => 'approved',
                     'verified_by_kabid' => $user->id,
-                    'notes_kabid' => 'Permohonan diteruskan kepada Kadis.',
+                    'notes_kabid' => $notes ?? 'Permohonan diteruskan kepada Kadis.',
                     'mentor_id' => $validated['mentor_id'],
                 ];
             } elseif ($nextStatus === 'approved_by_kadis') {
                 $changes += [
                     'status_kadis' => 'approved',
                     'verified_by_kadis' => $user->id,
-                    'notes_kadis' => $validated['rejection_note'] ?? 'Permohonan diotorisasi Kadis; menunggu penerbitan surat oleh Kepegawaian.',
+                    'notes_kadis' => $notes ?? 'Permohonan diotorisasi Kadis; menunggu penerbitan surat oleh Kepegawaian.',
                 ];
                 $lockedApplication->user()->update(['division_id' => $lockedApplication->division_id]);
             }
 
             $lockedApplication->update($changes);
+            $this->recordDecisionHistory(
+                $lockedApplication,
+                $user,
+                $actorRole,
+                $fromStatus,
+                $nextStatus,
+                $isRejection ? 'rejected' : 'approved',
+                $notes,
+                $decidedAt,
+            );
         });
 
         return $this->successResponse($application->fresh(['user', 'division', 'mentor']), 'Status permohonan berhasil diperbarui.');
@@ -504,6 +539,7 @@ class ApplicationController extends Controller
     {
         $applications = InternApplication::with(['user', 'division'])
             ->where('status', 'pending_kepegawaian')
+            ->where('status_kepegawaian', 'pending')
             ->latest()
             ->get();
 
@@ -515,47 +551,67 @@ class ApplicationController extends Controller
      */
     public function approveKepegawaian(Request $request, InternApplication $application): JsonResponse
     {
-        if ($application->status_kepegawaian !== 'pending') {
-            return $this->errorResponse('Pengajuan ini telah diproses oleh kepegawaian sebelumnya', 422);
-        }
-
+        $isApproval = in_array($request->input('status'), ['approved', 'review_kabid'], true);
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['approved', 'rejected'])],
-            'division_id' => ['nullable', 'exists:divisions,id', Rule::requiredIf($request->input('status') === 'approved')],
+            'status' => ['required', Rule::in(['approved', 'review_kabid', 'rejected'])],
+            'division_id' => ['nullable', 'exists:divisions,id', Rule::requiredIf($isApproval)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if ($validated['status'] === 'approved') {
-            if (! $this->divisionHasRemainingQuota((int) $validated['division_id'])) {
+        $isApproval = in_array($validated['status'], ['approved', 'review_kabid'], true);
+        $kepegawaian = $request->user();
+        $result = DB::transaction(function () use ($application, $validated, $isApproval, $kepegawaian): InternApplication|JsonResponse {
+            $lockedApplication = InternApplication::query()
+                ->whereKey($application->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedApplication->status !== 'pending_kepegawaian'
+                || $lockedApplication->status_kepegawaian !== 'pending') {
+                return $this->errorResponse('Pengajuan tidak lagi menunggu verifikasi kepegawaian.', 422);
+            }
+
+            if ($isApproval && ! $this->divisionHasRemainingQuota((int) $validated['division_id'])) {
                 return $this->errorResponse('Kuota untuk bidang ini sudah penuh.', 422);
             }
 
-            DB::transaction(function () use ($application, $request, $validated): void {
-                $application->update([
-                    'status_kepegawaian' => 'approved',
-                    'status' => 'pending_kabid',
-                    'verified_by_kepegawaian' => $request->user()->id,
-                    'notes_kepegawaian' => $validated['notes'] ?? 'Dokumen lengkap dan terverifikasi oleh Kepegawaian.',
-                    'division_id' => $validated['division_id'],
-                ]);
-                $application->user()->update(['division_id' => $validated['division_id']]);
-            });
-            $message = 'Pengajuan berhasil disetujui oleh Kepegawaian dan diteruskan ke Kepala Bidang';
-        } else {
-            $application->update([
-                'status_kepegawaian' => 'rejected',
-                'status' => 'rejected',
-                'rejection_note' => $validated['notes'] ?? null,
-                'verified_by_kepegawaian' => $request->user()->id,
-                'notes_kepegawaian' => $validated['notes'] ?? 'Pengajuan ditolak oleh Kepegawaian.',
-                'final_status' => 'rejected',
+            $fromStatus = $lockedApplication->status;
+            $toStatus = $isApproval ? 'pending_kabid' : 'rejected';
+            $notes = $validated['notes'] ?? ($isApproval
+                ? 'Dokumen lengkap dan terverifikasi oleh Kepegawaian.'
+                : 'Pengajuan ditolak oleh Kepegawaian.');
+            $decidedAt = now();
+
+            $lockedApplication->update([
+                'status_kepegawaian' => $isApproval ? 'approved' : 'rejected',
+                'status' => $toStatus,
+                'rejection_note' => $isApproval ? $lockedApplication->rejection_note : ($validated['notes'] ?? null),
+                'rejection_stage' => $isApproval ? null : 'kepegawaian',
+                'verified_by_kepegawaian' => $kepegawaian->id,
+                'notes_kepegawaian' => $notes,
+                'division_id' => $isApproval ? $validated['division_id'] : $lockedApplication->division_id,
+                'final_status' => $isApproval ? 'in_review' : 'rejected',
+                'internship_status' => $isApproval ? 'pending' : 'rejected',
             ]);
-            $message = 'Pengajuan ditolak oleh Kepegawaian';
+
+            if ($isApproval) {
+                $lockedApplication->user()->update(['division_id' => $validated['division_id']]);
+            }
+
+            $this->recordDecisionHistory($lockedApplication, $kepegawaian, 'admin_kepegawaian', $fromStatus, $toStatus, $isApproval ? 'approved' : 'rejected', $notes, $decidedAt);
+
+            return $lockedApplication->fresh(['user', 'division', 'verifierKepegawaian', 'histories.actor:id,name,role']);
+        });
+
+        if ($result instanceof JsonResponse) {
+            return $result;
         }
 
-        $application->load(['user', 'division', 'verifierKepegawaian']);
+        $message = $isApproval
+            ? 'Pengajuan berhasil disetujui oleh Kepegawaian dan diteruskan ke Kepala Bidang.'
+            : 'Pengajuan ditolak oleh Kepegawaian.';
 
-        return $this->successResponse($application, $message);
+        return $this->successResponse($result, $message);
     }
 
     /**
@@ -573,7 +629,7 @@ class ApplicationController extends Controller
             ->where('status_kepegawaian', 'approved')
             ->forKabidDivision((int) $request->user()->division_id)
             ->whereHas('user', fn ($query) => $query
-                ->where('role', 'applicant'))
+                ->whereIn('role', ['applicant', 'intern']))
             ->latest()
             ->paginate($this->perPage($request));
 
@@ -587,12 +643,14 @@ class ApplicationController extends Controller
 
         $validated = $request->validated();
         if (! $application->user()
-            ->where('role', 'applicant')
+            ->whereIn('role', ['applicant', 'intern'])
             ->exists()) {
             return $this->errorResponse('Pengajuan pemohon tidak ditemukan.', 404);
         }
 
-        if ($application->status !== 'pending_kabid' || $application->status_kabid !== 'pending') {
+        if ($application->status !== 'pending_kabid'
+            || $application->status_kepegawaian !== 'approved'
+            || $application->status_kabid !== 'pending') {
             return $this->errorResponse('Pengajuan tidak lagi menunggu tinjauan Kepala Bidang.', 422);
         }
 
@@ -614,6 +672,7 @@ class ApplicationController extends Controller
             );
             abort_unless(
                 $lockedApplication->status === 'pending_kabid'
+                    && $lockedApplication->status_kepegawaian === 'approved'
                     && $lockedApplication->status_kabid === 'pending',
                 422,
                 'Pengajuan tidak lagi menunggu tinjauan Kepala Bidang.',
@@ -623,7 +682,7 @@ class ApplicationController extends Controller
             $approved = $validated['status'] === 'approved';
             abort_unless(
                 $lockedApplication->user()
-                    ->where('role', 'applicant')
+                    ->whereIn('role', ['applicant', 'intern'])
                     ->exists(),
                 422,
                 'Status pemohon telah berubah dan pengajuan tidak dapat diproses.',
@@ -657,7 +716,8 @@ class ApplicationController extends Controller
                 'kabid_rejected_at' => $approved ? null : $decidedAt,
                 'rejection_stage' => $approved ? null : 'kabid',
                 'rejection_note' => $approved ? $lockedApplication->rejection_note : $notes,
-                'final_status' => $approved ? $lockedApplication->final_status : 'rejected',
+                'final_status' => $approved ? 'in_review' : 'rejected',
+                'internship_status' => $approved ? 'pending' : 'rejected',
             ])->save();
 
             InternApplicationHistory::query()->create([
@@ -694,6 +754,9 @@ class ApplicationController extends Controller
     {
         $applications = InternApplication::with(['user', 'division', 'verifierKepegawaian', 'verifierKabid'])
             ->whereIn('status', ['pending_kadis', 'review_kadis'])
+            ->where('status_kepegawaian', 'approved')
+            ->where('status_kabid', 'approved')
+            ->where('status_kadis', 'pending')
             ->latest()
             ->get();
 
@@ -721,53 +784,67 @@ class ApplicationController extends Controller
      */
     public function approveKadis(Request $request, InternApplication $application): JsonResponse
     {
-        if (! in_array($application->status, ['pending_kadis', 'review_kadis'], true)) {
-            return $this->errorResponse('Pengajuan tidak berada pada tahap otorisasi Kepala Dinas.', 422);
-        }
-
-        if ($application->status_kabid !== 'approved') {
-            return $this->errorResponse('Pengajuan harus disetujui oleh Kepala Bidang terlebih dahulu', 422);
-        }
-
-        if ($application->status_kadis !== 'pending') {
-            return $this->errorResponse('Pengajuan ini telah diproses oleh Kepala Dinas sebelumnya', 422);
-        }
-
         $validated = $request->validate([
             'status' => ['required', Rule::in(['approved', 'rejected'])],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if ($validated['status'] === 'approved') {
-            $application->update([
-                'status_kadis' => 'approved',
-                'verified_by_kadis' => $request->user()->id,
-                'notes_kadis' => $validated['notes'] ?? 'Permohonan diotorisasi Kadis; menunggu penerbitan surat oleh Kepegawaian.',
-                'final_status' => 'in_review',
-                'status' => 'approved_by_kadis',
+        $kadis = $request->user();
+        $approved = $validated['status'] === 'approved';
+        $result = DB::transaction(function () use ($application, $kadis, $validated, $approved): InternApplication|JsonResponse {
+            $lockedApplication = InternApplication::query()
+                ->whereKey($application->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($lockedApplication->status, ['pending_kadis', 'review_kadis'], true)
+                || $lockedApplication->status_kepegawaian !== 'approved'
+                || $lockedApplication->status_kabid !== 'approved') {
+                return $this->errorResponse('Pengajuan belum memenuhi tahap verifikasi untuk otorisasi Kepala Dinas.', 422);
+            }
+
+            if ($lockedApplication->status_kadis !== 'pending') {
+                return $this->errorResponse('Pengajuan ini telah diproses oleh Kepala Dinas sebelumnya.', 422);
+            }
+
+            $fromStatus = $lockedApplication->status;
+            $toStatus = $approved ? 'approved_by_kadis' : 'rejected';
+            $notes = $validated['notes'] ?? ($approved
+                ? 'Permohonan diotorisasi Kadis; menunggu penerbitan surat oleh Kepegawaian.'
+                : 'Pengajuan ditolak oleh Kepala Dinas.');
+            $decidedAt = now();
+
+            $lockedApplication->update([
+                'status_kadis' => $approved ? 'approved' : 'rejected',
+                'status' => $toStatus,
+                'rejection_note' => $approved ? $lockedApplication->rejection_note : ($validated['notes'] ?? null),
+                'rejection_stage' => $approved ? null : 'kadis',
+                'verified_by_kadis' => $kadis->id,
+                'notes_kadis' => $notes,
+                'final_status' => $approved ? 'in_review' : 'rejected',
+                'internship_status' => $approved ? 'pending' : 'rejected',
             ]);
 
-            // Assign division to user
-            $application->user()->update([
-                'division_id' => $application->division_id,
-            ]);
+            if ($approved) {
+                $lockedApplication->user()->update([
+                    'division_id' => $lockedApplication->division_id,
+                ]);
+            }
 
-            $message = 'Permohonan disetujui oleh Kepala Dinas dan menunggu unggahan surat resmi.';
-        } else {
-            $application->update([
-                'status_kadis' => 'rejected',
-                'status' => 'rejected',
-                'rejection_note' => $validated['notes'] ?? null,
-                'verified_by_kadis' => $request->user()->id,
-                'notes_kadis' => $validated['notes'] ?? 'Pengajuan ditolak oleh Kepala Dinas.',
-                'final_status' => 'rejected',
-            ]);
-            $message = 'Pengajuan ditolak oleh Kepala Dinas';
+            $this->recordDecisionHistory($lockedApplication, $kadis, 'kadis', $fromStatus, $toStatus, $validated['status'], $notes, $decidedAt);
+
+            return $lockedApplication->fresh(['user', 'division', 'verifierKadis', 'histories.actor:id,name,role']);
+        });
+
+        if ($result instanceof JsonResponse) {
+            return $result;
         }
 
-        $application->load(['user', 'division', 'verifierKadis']);
+        $message = $approved
+            ? 'Permohonan disetujui oleh Kepala Dinas dan menunggu unggahan surat resmi.'
+            : 'Pengajuan ditolak oleh Kepala Dinas.';
 
-        return $this->successResponse($application, $message);
+        return $this->successResponse($result, $message);
     }
 
     public function pendingLetters(): JsonResponse
@@ -837,6 +914,7 @@ class ApplicationController extends Controller
                     'acceptance_letter_number' => $validated['official_letter_number'],
                     'status' => 'accepted',
                     'final_status' => 'accepted',
+                    'internship_status' => 'in_progress',
                 ]);
 
                 $application->user()->update([
@@ -955,6 +1033,7 @@ class ApplicationController extends Controller
                         'official_letter_path' => $path,
                         'status' => 'accepted',
                         'final_status' => 'accepted',
+                        'internship_status' => 'in_progress',
                     ]);
                     $participant->user?->update([
                         'role' => 'intern', 'status_akun' => 'approved', 'is_active' => true,
@@ -1024,6 +1103,28 @@ class ApplicationController extends Controller
             'pendaftar' => $application,
             'tanggalPenerbitan' => now()->locale('id'),
         ])->setPaper('a4', 'portrait')->download($filename);
+    }
+
+    private function recordDecisionHistory(
+        InternApplication $application,
+        User $actor,
+        string $actorRole,
+        string $fromStatus,
+        string $toStatus,
+        string $decision,
+        ?string $notes,
+        Carbon $decidedAt,
+    ): void {
+        InternApplicationHistory::query()->create([
+            'intern_application_id' => $application->id,
+            'actor_id' => $actor->id,
+            'actor_role' => $actorRole,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'decision' => $decision,
+            'notes' => $notes,
+            'decided_at' => $decidedAt,
+        ]);
     }
 
     private function divisionHasRemainingQuota(int $divisionId): bool

@@ -40,12 +40,27 @@ class CheckExpiredApplications extends Command
                             return false;
                         }
 
+                        $fromStatus = $lockedApplication->status;
+                        $decidedAt = now();
+
                         $lockedApplication->forceFill([
                             'status' => 'rejected',
                             'status_kepegawaian' => 'rejected',
                             'final_status' => 'rejected',
+                            'internship_status' => 'rejected',
+                            'rejection_stage' => 'kepegawaian',
                             'rejection_note' => InternApplication::AUTO_EXPIRATION_REJECTION_REASON,
                         ])->save();
+
+                        $lockedApplication->histories()->create([
+                            'actor_id' => null,
+                            'actor_role' => 'system',
+                            'from_status' => $fromStatus,
+                            'to_status' => 'rejected',
+                            'decision' => 'rejected',
+                            'notes' => InternApplication::AUTO_EXPIRATION_REJECTION_REASON,
+                            'decided_at' => $decidedAt,
+                        ]);
 
                         return true;
                     });
