@@ -283,6 +283,9 @@ export default function Navbar({ currentTab, setCurrentTab, onNavigateLogin }) {
       if (frame !== null) return;
       frame = window.requestAnimationFrame(() => {
         frame = null;
+        const sections = navItems.map((item) => document.getElementById(item.id));
+        if (sections.some((section) => !section)) return;
+
         const navbarOffset = 80;
         const atPageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
         if (atPageBottom) {
@@ -290,8 +293,6 @@ export default function Navbar({ currentTab, setCurrentTab, onNavigateLogin }) {
           return;
         }
 
-        const sections = navItems.map((item) => document.getElementById(item.id));
-        if (sections.some((section) => !section)) return;
         const currentSection = [...sections].reverse()
           .find((section) => section.getBoundingClientRect().top <= navbarOffset + 48);
 
