@@ -79,13 +79,16 @@
         .transcript-divider { height: 0; margin: 4px 0 8px; border-bottom: 1.5px solid #000000; }
         .section-title { margin: 0 0 3px; font-size: 9pt; font-weight: bold; }
         .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; background: #ffffff; }
-        .score-table th, .score-table td { padding: 2.5px 6px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
+        .score-table th, .score-table td { padding: 2px 6px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
         .score-table .number { width: 36px; text-align: center; }
         .score-table .criteria { text-align: left; }
         .score-table th.criteria { text-align: center; }
         .score-table .score { width: 105px; text-align: center; }
-        .summary { margin: 7px 0; padding: 7px 10px; border: 1px solid #b59449; font-size: 9.5pt; font-weight: bold; line-height: 1.45; text-align: center; overflow-wrap: break-word; }
-        .summary-grade { display: block; padding-left: 0; }
+        .summary { margin: 4px 0 7px; font-size: 8.5pt; font-weight: bold; line-height: 1.2; text-align: left; }
+        .summary-grade { padding-left: 18px; }
+        .grade-reference-title { margin: 0 0 3px; font-size: 8pt; font-weight: bold; text-align: left; }
+        .grade-reference { width: 54%; table-layout: fixed; border-collapse: collapse; font-size: 7.5pt; text-align: center; }
+        .grade-reference th, .grade-reference td { padding: 1.5px 5px; border: 1px solid #000000; text-align: center; }
         .bottom-layout { width: 100%; margin-top: 6px; table-layout: fixed; }
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
@@ -197,9 +200,20 @@
         </table>
 
         <div class="summary">
-            Predikat: {{ $grade_letter }}
+            Nilai Akhir: {{ number_format((float) ($evaluation?->final_score ?? 0), 2) }} ({{ $grade_letter }})
             <span class="summary-grade">Sebutan: {{ mb_strtoupper($grade_description) }}</span>
         </div>
+
+        <p class="grade-reference-title">KETERANGAN NILAI</p>
+        <table class="grade-reference">
+            <thead><tr><th>RENTANG</th><th>MUTU</th><th>SEBUTAN</th></tr></thead>
+            <tbody>
+                <tr><td>90 - 100</td><td>A</td><td>SANGAT BAIK</td></tr>
+                <tr><td>80 - 89</td><td>B</td><td>BAIK</td></tr>
+                <tr><td>60 - 79</td><td>C</td><td>CUKUP</td></tr>
+                <tr><td>00 - 59</td><td>D</td><td>KURANG</td></tr>
+            </tbody>
+        </table>
 
                 </td></tr>
                 <tr><td style="vertical-align: bottom;">
