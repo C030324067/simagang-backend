@@ -17,6 +17,25 @@ const INTERNAL_ROLES = new Set(['admin', 'kepegawaian', 'admin_kepegawaian', 'ka
 
 const isInternalRole = (role) => INTERNAL_ROLES.has(role);
 
+function getInitialAppRoute() {
+  const path = window.location.pathname;
+  if (path.startsWith('/verify-cert/')) {
+    return { currentTab: 'verify_cert', urlHash: path.replace('/verify-cert/', ''), passwordReset: { token: '', email: '' } };
+  }
+  if (path.startsWith('/reset-password/')) {
+    const token = path.slice('/reset-password/'.length).split('/')[0];
+    return {
+      currentTab: 'reset-password',
+      urlHash: '',
+      passwordReset: {
+        token: decodeURIComponent(token),
+        email: new URLSearchParams(window.location.search).get('email') || '',
+      },
+    };
+  }
+  return { currentTab: 'landing', urlHash: '', passwordReset: { token: '', email: '' } };
+}
+
 // --- KOMPONEN FORM PENGAJUAN MAGANG (LANGSUNG DI SINI AGAR TIDAK BLANK) ---
 function ApplyPage({ onBack, onSuccess }) {
   const [submitted, setSubmitted] = useState(false);
@@ -219,9 +238,10 @@ function ApplyPage({ onBack, onSuccess }) {
 // --- MAIN APP ---
 function MainApp() {
   const { user, activeRole, loading, logout } = useAuth();
-  const [currentTab, setCurrentTab] = useState('landing');
-  const [urlHash, setUrlHash] = useState('');
-  const [passwordReset, setPasswordReset] = useState({ token: '', email: '' });
+  const [initialRoute] = useState(getInitialAppRoute);
+  const [currentTab, setCurrentTab] = useState(initialRoute.currentTab);
+  const [urlHash] = useState(initialRoute.urlHash);
+  const [passwordReset, setPasswordReset] = useState(initialRoute.passwordReset);
   const [expirationNotice, setExpirationNotice] = useState(null);
 
   useEffect(() => {
@@ -247,33 +267,6 @@ function MainApp() {
       setExpirationNotice({ expired: false, message: '' });
     }
   }, [user]);
-
-  useEffect(() => {
-    const path = window.location.pathname;
-    if (path.startsWith('/verify-cert/')) {
-      const hash = path.replace('/verify-cert/', '');
-      setUrlHash(hash);
-      setCurrentTab('verify_cert');
-    } else if (path.startsWith('/reset-password/')) {
-      const token = path.slice('/reset-password/'.length).split('/')[0];
-      setPasswordReset({
-        token: decodeURIComponent(token),
-        email: new URLSearchParams(window.location.search).get('email') || '',
-      });
-      setCurrentTab('reset-password');
-    }
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Memuat SI-MAGANG Diskominfo...</p>
-        </div>
-      </div>
-    );
-  }
 
   if (currentTab === 'verify_cert') {
     return (
@@ -303,6 +296,17 @@ function MainApp() {
           />
         </main>
         <Footer />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Memuat SI-MAGANG Diskominfo...</p>
+        </div>
       </div>
     );
   }

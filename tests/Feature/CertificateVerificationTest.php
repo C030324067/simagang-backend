@@ -153,7 +153,9 @@ class CertificateVerificationTest extends TestCase
 
         $pdfResponse = $this->actingAs($this->mentor, 'sanctum')
             ->get('/api/certificates/'.$certificateResponse->json('data.id').'/download');
-        $this->assertPdfHasTwoPages($pdfResponse->assertOk()->getContent());
+        $pdfContent = $pdfResponse->assertOk()->getContent();
+        $this->assertPdfHasTwoPages($pdfContent);
+        $this->assertStringContainsString('/Subtype /Image', $pdfContent, 'The certificate PDF must embed its verification QR as an image.');
     }
 
     public function test_mentor_evaluates_university_intern_with_technical_scores_and_generates_verifiable_certificate(): void

@@ -73,7 +73,7 @@ export function AuthProvider({ children }) {
   const [token, setTokenState] = useState(getToken());
   const [user, setUser] = useState(() => (getToken() ? getCachedUser() : null));
   const [activeRole, setActiveRole] = useState(() => localStorage.getItem('simagang_active_role') || getCachedUser()?.role || '');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getToken()));
 
   const fetchProfile = async () => {
     const requestToken = getToken();

@@ -234,7 +234,7 @@ class CertificateController extends Controller
         $grade = $scoring->gradeFor((float) ($evaluation?->final_score ?? 0), $gradeScale);
         $pdfCertificate = clone $certificate;
         $pdfCertificate->certificate_number = $certificateNumber;
-        $verifyUrl = $certificate->qr_hash && $certificateNumber === $certificate->certificate_number
+        $verifyUrl = $certificate->qr_hash
             ? url('/verify-cert/'.$certificate->qr_hash)
             : null;
         $qrCodeDataUri = null;
@@ -270,7 +270,16 @@ class CertificateController extends Controller
             'mentor_position' => $evaluation?->mentor?->position,
             'kabid_name' => $kabid?->name,
             'kabid_nip' => $kabid?->nip,
+            'kabid_position' => $this->divisionSignatoryPosition($application),
         ];
+    }
+
+    private function divisionSignatoryPosition(InternApplication $application): string
+    {
+        $divisionName = trim((string) $application->division?->name);
+        $divisionName = preg_replace('/^Bidang\s+/i', '', $divisionName);
+
+        return 'Kepala Bidang '.($divisionName !== '' ? $divisionName : 'Diskominfo');
     }
 
     private function issueForIntern(User $intern, ?string $requestedNumber, ?InternApplication $application = null): JsonResponse

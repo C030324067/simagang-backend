@@ -22,8 +22,6 @@
         $studentNumberLabel = $isSmk ? 'NISN' : 'NIM';
         $institutionName = $application?->institution_name ?? '-';
         $major = $application?->major ?? '-';
-        $divisionName = $application?->division?->name ?? $intern?->division?->name ?? '-';
-        $divisionName = preg_replace('/^Bidang\s+/i', '', $divisionName);
         $issuedDateText = \Carbon\Carbon::parse($issued_date)->locale('id')->translatedFormat('d F Y');
         $startDateText = $application?->start_date
             ? \Carbon\Carbon::parse($application->start_date)->locale('id')->translatedFormat('d F Y')
@@ -65,7 +63,7 @@
         .biodata .colon { width: 12px; text-align: center; }
         .intern-name { font-weight: bold; text-transform: uppercase; }
         .description { width: 82%; margin: 12px auto 8px; font-size: 11pt; line-height: 1.35; text-align: center; }
-        .result-badge { width: 270px; margin: 0 auto; padding: 6px 14px; border: 1.5px solid #b59449; font-size: 13.5pt; font-weight: bold; text-align: center; }
+        .result-badge { display: table; width: auto; max-width: 82%; margin: 0 auto; padding: 6px 14px; border: 1.5px solid #b59449; font-size: 13.5pt; font-weight: bold; line-height: 1.3; text-align: center; overflow-wrap: break-word; }
         .certificate-footer { width: 100%; margin-top: 10px; table-layout: fixed; }
         .certificate-footer td { vertical-align: bottom; }
         .qr-cell { width: 45%; }
@@ -73,6 +71,7 @@
         .qr-box { width: 102px; height: 102px; margin: 0 auto; padding: 3px; border: 1px solid #000000; text-align: center; vertical-align: middle; }
         .qr-box img { width: 96px; height: 96px; }
         .qr-caption { margin-top: 3px; font-size: 7.5pt; text-align: center; }
+        .qr-pending { width: 180px; margin: 0 auto; font-size: 8pt; line-height: 1.35; text-align: center; }
         .signature-kadis { width: 60%; font-size: 9.5pt; line-height: 1.3; text-align: right; }
         .signature-space { height: 87px; }
         .signature-name { font-weight: bold; text-decoration: underline; }
@@ -85,8 +84,8 @@
         .score-table .criteria { text-align: left; }
         .score-table th.criteria { text-align: center; }
         .score-table .score { width: 105px; text-align: center; }
-        .summary { margin: 6px 0; font-size: 9.5pt; font-weight: bold; }
-        .summary-grade { padding-left: 18px; }
+        .summary { margin: 7px 0; padding: 7px 10px; border: 1px solid #b59449; font-size: 9.5pt; font-weight: bold; line-height: 1.45; text-align: center; overflow-wrap: break-word; }
+        .summary-grade { display: block; padding-left: 0; }
         .bottom-layout { width: 100%; margin-top: 6px; table-layout: fixed; }
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
@@ -149,14 +148,14 @@
             <tr>
                 <td class="qr-cell">
                     <div class="qr-block">
-                        <table class="qr-box"><tr><td>
-                            @if (! empty($qr_code_data_uri))
+                        @if (! empty($qr_code_data_uri))
+                            <table class="qr-box"><tr><td>
                                 <img src="{{ $qr_code_data_uri }}" alt="QR code verifikasi sertifikat">
-                            @else
-                                <span>QR CODE</span>
-                            @endif
-                        </td></tr></table>
-                        <div class="qr-caption">Pindai untuk verifikasi sertifikat</div>
+                            </td></tr></table>
+                            <div class="qr-caption">Pindai untuk verifikasi sertifikat</div>
+                        @else
+                            <div class="qr-pending">QR verifikasi akan tersedia setelah sertifikat diterbitkan.</div>
+                        @endif
                     </div>
                 </td>
                 <td class="signature-kadis">
@@ -208,7 +207,7 @@
             <tr>
                 <td class="mentor-signature">
                     <div>Tanjung, {{ $issuedDateText }}</div>
-                    <div>Kabid {{ $divisionName }}</div>
+                    <div>{{ $kabid_position }}</div>
                     <div class="mentor-signature-space"></div>
                     <div class="signature-name">{{ $kabid_name ?: 'Nama Kabid belum tersedia' }}</div>
                     @if (! empty($kabid_nip))
