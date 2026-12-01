@@ -31,8 +31,8 @@
         $endDateText = $application?->end_date
             ? \Carbon\Carbon::parse($application->end_date)->locale('id')->translatedFormat('d F Y')
             : '-';
-        $technicalTotal = collect($technical_scores)->sum(fn ($item) => (float) ($item['score'] ?? 0));
-        $skillTotal = collect($skill_scores)->sum(fn ($item) => (float) ($item['score'] ?? 0));
+        $totalWeight = collect($criteria_scores)->sum(fn ($item) => (float) ($item['weight'] ?? 1));
+        $sortedGradeScale = collect($grade_scale)->sortByDesc('min_score');
     @endphp
     <style>
         @page { size: 297mm 210mm; margin: 0; }
@@ -81,13 +81,12 @@
         .transcript-title { margin: 0; font-size: 15pt; font-weight: bold; text-align: center; }
         .transcript-divider { height: 0; margin: 4px 0 8px; border-bottom: 1.5px solid #000000; }
         .section-title { margin: 0 0 3px; font-size: 9pt; font-weight: bold; }
-        .technical-section { margin-top: 8px; }
         .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; background: #ffffff; }
         .score-table th, .score-table td { padding: 2.5px 6px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
         .score-table .number { width: 38px; text-align: center; }
         .score-table .criteria { text-align: left; }
-        .score-table .score { width: 75px; text-align: center; }
-        .score-table .total-row td { font-weight: bold; }
+        .score-table .score { width: 105px; text-align: center; }
+        .score-table .weight { width: 60px; text-align: center; }
         .summary { margin: 6px 0; font-size: 9.5pt; font-weight: bold; }
         .summary-grade { padding-left: 18px; }
         .bottom-layout { width: 100%; margin-top: 6px; table-layout: fixed; }
@@ -188,34 +187,25 @@
         <h1 class="transcript-title">DAFTAR NILAI</h1>
         <div class="transcript-divider"></div>
 
-        <p class="section-title">NILAI KETERAMPILAN</p>
         <table class="score-table">
-            <thead><tr><th class="number">NO.</th><th class="criteria">KRITERIA PENILAIAN</th><th class="score">NILAI</th></tr></thead>
+            <thead><tr><th class="number">NO.</th><th class="criteria">KRITERIA PENILAIAN INSTITUSI</th><th class="score">NILAI / SKALA</th><th class="weight">BOBOT</th></tr></thead>
             <tbody>
-                @foreach ($skill_scores as $index => $item)
-                    <tr><td class="number">{{ $index + 1 }}</td><td class="criteria">{{ $item['criteria'] }}</td><td class="score">{{ is_numeric($item['score']) ? number_format((float) $item['score'], 2) : '—' }}</td></tr>
-                @endforeach
-                <tr class="total-row"><td class="number"></td><td>Jumlah Nilai Keterampilan</td><td class="score">{{ number_format($skillTotal, 2) }}</td></tr>
+                @forelse ($criteria_scores as $index => $item)
+                    <tr>
+                        <td class="number">{{ $index + 1 }}</td>
+                        <td class="criteria">{{ $item['criteria'] ?? 'Kriteria penilaian' }}</td>
+                        <td class="score">{{ number_format((float) ($item['score'] ?? 0), 2) }} / {{ number_format((float) ($item['max_score'] ?? 100), 2) }}</td>
+                        <td class="weight">{{ number_format((float) ($item['weight'] ?? 1), 2) }}</td>
+                    </tr>
+                @empty
+                    <tr><td class="number">-</td><td class="criteria">Belum ada rincian kriteria</td><td class="score">-</td><td class="weight">-</td></tr>
+                @endforelse
+                <tr><td class="number"></td><td><strong>Total bobot kriteria</strong></td><td class="score"></td><td class="weight"><strong>{{ number_format($totalWeight, 2) }}</strong></td></tr>
             </tbody>
         </table>
 
-        <div class="technical-section">
-            <p class="section-title">NILAI TEKNIS</p>
-            <table class="score-table">
-                <thead><tr><th class="number">NO.</th><th class="criteria">KRITERIA PENILAIAN</th><th class="score">NILAI</th></tr></thead>
-                <tbody>
-                    @forelse ($technical_scores as $index => $item)
-                        <tr><td class="number">{{ $index + 1 }}</td><td class="criteria">{{ $item['criteria'] ?? 'Aspek Teknis' }}</td><td class="score">{{ is_numeric($item['score'] ?? null) ? number_format((float) $item['score'], 2) : '—' }}</td></tr>
-                    @empty
-                        <tr><td class="number">-</td><td class="criteria">Belum ada nilai teknis</td><td class="score">—</td></tr>
-                    @endforelse
-                    <tr class="total-row"><td class="number"></td><td>Jumlah Nilai Teknis</td><td class="score">{{ number_format($technicalTotal, 2) }}</td></tr>
-                </tbody>
-            </table>
-        </div>
-
         <div class="summary">
-            Nilai Akhir: {{ number_format((float) ($evaluation?->final_score ?? 0), 2) }} ({{ $grade_letter }})
+            Rata-rata tertimbang: {{ number_format((float) ($evaluation?->final_score ?? 0), 2) }} ({{ $grade_letter }})
             <span class="summary-grade">Sebutan: {{ mb_strtoupper($grade_description) }}</span>
         </div>
 
@@ -224,14 +214,13 @@
         <table class="bottom-layout">
             <tr>
                 <td class="scale-cell">
-                    <p class="scale-title">KETERANGAN NILAI</p>
+                    <p class="scale-title">ACUAN PREDIKAT INSTITUSI</p>
                     <table class="scale-table">
-                        <thead><tr><th>RENTANG</th><th>MUTU</th><th>SEBUTAN</th></tr></thead>
+                        <thead><tr><th>NILAI MINIMUM</th><th>PREDIKAT</th><th>SEBUTAN</th></tr></thead>
                         <tbody>
-                            <tr><td>90 - 100</td><td>A</td><td>SANGAT BAIK</td></tr>
-                            <tr><td>80 - 89</td><td>B</td><td>BAIK</td></tr>
-                            <tr><td>60 - 79</td><td>C</td><td>CUKUP</td></tr>
-                            <tr><td>00 - 59</td><td>D</td><td>KURANG</td></tr>
+                            @foreach ($sortedGradeScale as $grade)
+                                <tr><td>{{ number_format((float) $grade['min_score'], 2) }}</td><td>{{ $grade['grade'] }}</td><td>{{ mb_strtoupper($grade['description']) }}</td></tr>
+                            @endforeach
                         </tbody>
                     </table>
                 </td>

@@ -21,21 +21,15 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
-const skillAverage = (evaluation) => {
-  const values = [
-    evaluation?.score_discipline,
-    evaluation?.score_quality,
-    evaluation?.score_initiative,
-    evaluation?.score_teamwork,
-    evaluation?.score_softskill,
-  ].map(Number).filter((value) => Number.isFinite(value));
-  return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
-};
-
-const technicalAverage = (evaluation) => {
-  const values = (evaluation?.technical_scores || []).map((item) => Number(item.score)).filter((value) => Number.isFinite(value));
-  return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
-};
+const criteriaFor = (evaluation) => evaluation?.criteria_scores?.length ? evaluation.criteria_scores : [
+  ['score_discipline', 'Disiplin'],
+  ['score_quality', 'Perilaku dan Sopan Santun'],
+  ['score_initiative', 'Inisiatif'],
+  ['score_teamwork', 'Motivasi'],
+  ['score_softskill', 'Komunikasi dan Kerja Sama'],
+].filter(([key]) => evaluation?.[key] !== null && evaluation?.[key] !== undefined)
+  .map(([key, criteria]) => ({ criteria, score: evaluation[key], weight: 1, max_score: 100 }))
+  .concat((evaluation?.technical_scores || []).map((item) => ({ ...item, weight: 1, max_score: 100 })));
 
 export default function MentorDashboard() {
   const [taskToRevise, setTaskToRevise] = React.useState(null);
@@ -547,30 +541,29 @@ export default function MentorDashboard() {
           <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
             <h3 className="mb-5 text-lg font-extrabold text-[#0F2942]">Rekap Penilaian dan Status Magang</h3>
             <div className="w-full overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 font-bold text-slate-500">
                     <th className="py-3 px-2">Nama Anak Magang</th>
                     <th className="py-3 px-2">Divisi</th>
-                    <th className="py-3 px-2">Nilai Keterampilan</th>
-                    <th className="py-3 px-2">Nilai Teknis</th>
-                    <th className="py-3 px-2">Nilai Rata-rata</th>
+                    <th className="py-3 px-2">Institusi</th>
+                    <th className="py-3 px-2">Jumlah Kriteria</th>
+                    <th className="py-3 px-2">Rata-rata Tertimbang</th>
                     <th className="py-3 px-2 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {evaluations.length ? (
                     evaluations.map((evaluation) => {
-                      const skill = skillAverage(evaluation);
-                      const technical = technicalAverage(evaluation);
+                      const criteria = criteriaFor(evaluation);
                       return (
                         <tr key={evaluation.id} className="transition hover:bg-slate-50/50">
                           <td className="px-2 py-4">
                             <strong className="font-bold text-[#0F2942]">{evaluation.intern?.name || '—'}</strong>
                           </td>
                           <td className="px-2 py-4 font-medium text-slate-700">{evaluation.intern?.division?.name || '—'}</td>
-                          <td className="px-2 py-4 font-medium text-slate-700">{skill === null ? '-' : skill.toFixed(2)}</td>
-                          <td className="px-2 py-4 font-medium text-slate-700">{technical === null ? '-' : technical.toFixed(2)}</td>
+                          <td className="px-2 py-4 font-medium text-slate-700">{evaluation.internApplication?.institution_name || '—'}</td>
+                          <td className="px-2 py-4 font-medium text-slate-700">{criteria.length}</td>
                           <td className="px-2 py-4">
                             <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
                               {evaluation.final_score !== null && evaluation.final_score !== undefined ? Number(evaluation.final_score).toFixed(2) : '-'}
@@ -780,35 +773,25 @@ export default function MentorDashboard() {
               </button>
             </div>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {[
-                ['Disiplin', detailEvaluation.score_discipline],
-                ['Perilaku dan Sopan Santun', detailEvaluation.score_quality],
-                ['Inisiatif', detailEvaluation.score_initiative],
-                ['Motivasi', detailEvaluation.score_teamwork],
-                ['Komunikasi dan Kerja Sama', detailEvaluation.score_softskill],
-              ].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between rounded-xl border border-slate-200/80 px-4 py-3">
-                  <span className="text-xs text-slate-600">{label}</span>
-                  <strong className="text-sm text-[#0F2942]">{value !== null && value !== undefined ? Number(value).toFixed(2) : '-'}</strong>
+            <div className="mt-5 space-y-2 rounded-xl border border-slate-200/80 p-4">
+              <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-slate-200 pb-2 text-[10px] font-bold uppercase text-slate-400">
+                <span>Kriteria institusi</span><span>Nilai / skala</span><span>Bobot</span>
+              </div>
+              {criteriaFor(detailEvaluation).map((item, index) => (
+                <div key={`${item.criteria}-${index}`} className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-slate-100 py-2 text-xs last:border-0">
+                  <span className="text-slate-600">{item.criteria}</span>
+                  <strong className="text-[#0F2942]">{Number(item.score).toFixed(2)} / {Number(item.max_score ?? 100).toFixed(2)}</strong>
+                  <span className="text-right text-slate-500">{Number(item.weight ?? 1).toFixed(2)}</span>
                 </div>
               ))}
+              <div className="border-t border-slate-200 pt-3 text-xs text-slate-500">
+                <span className="font-semibold">Acuan predikat: </span>
+                {(detailEvaluation.grade_scale || []).map((grade) => `${grade.grade} ≥ ${Number(grade.min_score).toFixed(2)} (${grade.description})`).join(' · ') || 'A ≥ 90 · B ≥ 75 · C ≥ 60 · D ≥ 0'}
+              </div>
             </div>
 
-            {(detailEvaluation.technical_scores || []).length > 0 && (
-              <div className="mt-4 space-y-2 rounded-xl border border-slate-200/80 p-4">
-                <p className="text-xs font-bold text-[#0F2942]">Penilaian Teknis</p>
-                {detailEvaluation.technical_scores.map((item, index) => (
-                  <div key={`${item.criteria}-${index}`} className="flex items-center justify-between border-b border-slate-100 py-2 text-xs last:border-0">
-                    <span className="text-slate-600">{item.criteria}</span>
-                    <strong className="text-[#0F2942]">{Number(item.score).toFixed(2)}</strong>
-                  </div>
-                ))}
-              </div>
-            )}
-
             <div className="mt-4 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3">
-              <span className="text-xs font-bold text-emerald-800">Nilai Rata-rata</span>
+              <span className="text-xs font-bold text-emerald-800">Rata-rata Tertimbang · Predikat {detailEvaluation.grade_letter || '-'}</span>
               <strong className="rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-700">
                 {detailEvaluation.final_score !== null && detailEvaluation.final_score !== undefined ? Number(detailEvaluation.final_score).toFixed(2) : '-'}
               </strong>

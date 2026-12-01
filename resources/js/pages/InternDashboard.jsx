@@ -131,7 +131,10 @@ export default function InternDashboard() {
   );
   const certificateAwaitingIssue = internshipCompleted && Boolean(evaluation) && !certificateIssued;
   const canDownloadCertificate = certificateIssued;
-  const evaluationScore = Number(certificate?.intern?.evaluations?.[0]?.final_score ?? evaluation?.final_score);
+  const certificateEvaluation = certificate?.intern_application?.evaluation
+    || certificate?.intern?.evaluations?.[0]
+    || evaluation;
+  const evaluationScore = Number(certificateEvaluation?.final_score);
   const certificateType = ['kelulusan', 'mengikuti'].includes(certificate?.certificate_type)
     ? certificate.certificate_type
     : evaluationScore >= 70 ? 'kelulusan' : 'mengikuti';
@@ -139,13 +142,12 @@ export default function InternDashboard() {
   const certificateTypeStyle = certificateType === 'kelulusan'
     ? 'bg-emerald-100 text-emerald-800'
     : 'bg-amber-100 text-amber-800';
-  const certificatePredication = evaluationScore >= 90
-    ? 'SANGAT BAIK'
-    : evaluationScore >= 75
-      ? 'BAIK'
-      : evaluationScore >= 60
-        ? 'CUKUP'
-        : 'KURANG';
+  const certificatePredication = (certificateEvaluation?.grade_scale || [])
+    .slice()
+    .sort((left, right) => Number(right.min_score) - Number(left.min_score))
+    .find((grade) => evaluationScore >= Number(grade.min_score))?.description?.toLocaleUpperCase('id-ID')
+    || certificateEvaluation?.grade_letter
+    || 'BELUM ADA PREDIKAT';
 
   const handleCertificateClick = () => {
     setIsCertificateModalOpen(true);

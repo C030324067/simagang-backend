@@ -151,37 +151,20 @@ export default function VerifyCertificate({ defaultHash = '', onBack }) {
                     <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                       Hasil Evaluasi Akhir Kinerja Magang
                     </span>
-                    <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                      <div className="p-2 bg-white rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">Disiplin</span>
-                        <span className="font-mono font-bold text-slate-800 text-sm">{result.evaluation.discipline_score}</span>
-                      </div>
-                      <div className="p-2 bg-white rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">Teknis</span>
-                        <span className="font-mono font-bold text-slate-800 text-sm">{result.evaluation.skill_score}</span>
-                      </div>
-                      <div className="p-2 bg-white rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">Softskill</span>
-                        <span className="font-mono font-bold text-slate-800 text-sm">{result.evaluation.softskill_score}</span>
-                      </div>
-                      <div className="p-2 bg-emerald-50 rounded-lg border border-emerald-200">
-                        <span className="text-[10px] text-emerald-600 font-bold uppercase block">Nilai Akhir</span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-sm">{result.evaluation.final_score}</span>
-                      </div>
-                    </div>
-                    {result.evaluation.technical_scores?.length > 0 && (
-                      <div className="space-y-2 border-t border-slate-200 pt-3">
-                        <p className="text-xs font-bold text-slate-700">Rincian Penilaian Teknis</p>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {result.evaluation.technical_scores.map((item, index) => (
-                            <div key={`${item.criteria}-${index}`} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                              <span className="text-slate-600">{item.criteria}</span>
-                              <strong className="font-mono text-slate-900">{Number(item.score).toFixed(2)}</strong>
-                            </div>
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                      <table className="w-full min-w-[440px] text-left text-xs">
+                        <thead className="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th className="px-3 py-2">Kriteria institusi</th><th className="px-3 py-2 text-right">Nilai / skala</th><th className="px-3 py-2 text-right">Bobot</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {(result.evaluation.criteria_scores || result.evaluation.technical_scores || []).map((item, index) => (
+                            <tr key={`${item.criteria}-${index}`}><td className="px-3 py-2 text-slate-600">{item.criteria}</td><td className="px-3 py-2 text-right font-mono text-slate-900">{Number(item.score).toFixed(2)} / {Number(item.max_score ?? 100).toFixed(2)}</td><td className="px-3 py-2 text-right text-slate-600">{Number(item.weight ?? 1).toFixed(2)}</td></tr>
                           ))}
-                        </div>
-                      </div>
-                    )}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs">
+                      <span className="font-semibold text-slate-600">Acuan predikat institusi: {(result.evaluation.grade_scale || []).map((grade) => `${grade.grade} ≥ ${Number(grade.min_score).toFixed(2)} ${grade.description}`).join(' · ') || `Predikat ${result.evaluation.grade_letter || '-'}`}</span>
+                      <span className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-700">Rata-rata tertimbang: {Number(result.evaluation.final_score).toFixed(2)} · {result.evaluation.grade_letter || '-'}</span>
+                    </div>
                   </div>
                 )}
 

@@ -53,6 +53,81 @@ class CertificateVerificationTest extends TestCase
         ]);
     }
 
+    public function test_unified_institution_rubric_calculates_weighted_scores_and_is_used_for_certificate_verification(): void
+    {
+        $criteriaScores = [
+            ['criteria' => 'Kompetensi praktik', 'score' => 3.5, 'max_score' => 4, 'weight' => 2],
+            ['criteria' => 'Laporan proyek', 'score' => 80, 'max_score' => 100, 'weight' => 1],
+        ];
+        $gradeScale = [
+            ['grade' => 'S', 'min_score' => 85, 'description' => 'Memuaskan'],
+            ['grade' => 'B', 'min_score' => 75, 'description' => 'Baik'],
+            ['grade' => 'C', 'min_score' => 0, 'description' => 'Cukup'],
+        ];
+
+        $evaluationResponse = $this->actingAs($this->mentor, 'sanctum')->postJson('/api/evaluations', [
+            'intern_id' => $this->intern->id,
+            'criteria_scores' => $criteriaScores,
+            'grade_scale' => $gradeScale,
+        ]);
+
+        $evaluationResponse->assertCreated()
+            ->assertJsonPath('data.final_score', '85.00')
+            ->assertJsonPath('data.grade_letter', 'S')
+            ->assertJsonPath('data.grade_description', 'Memuaskan')
+            ->assertJsonPath('data.criteria_scores.0.criteria', 'Kompetensi praktik')
+            ->assertJsonPath('data.criteria_scores.0.max_score', 4);
+        $this->assertDatabaseHas('evaluations', [
+            'intern_application_id' => $this->intern->applications()->value('id'),
+            'final_score' => 85,
+        ]);
+
+        $nextIntern = User::factory()->create([
+            'role' => 'intern',
+            'division_id' => $this->division->id,
+        ]);
+        $nextApplication = InternApplication::create([
+            'user_id' => $nextIntern->id,
+            'application_type' => 'mandiri',
+            'institution_name' => 'Universitas Indonesia',
+            'major' => 'Sistem Informasi',
+            'jenjang' => 'Kuliah',
+            'student_number' => 'NIM654321',
+            'start_date' => Carbon::today()->subDays(60)->toDateString(),
+            'end_date' => Carbon::today()->toDateString(),
+            'final_status' => 'accepted',
+            'division_id' => $this->division->id,
+            'mentor_id' => $this->mentor->id,
+        ]);
+
+        $rubricResponse = $this->actingAs($this->mentor, 'sanctum')
+            ->getJson('/api/evaluations/rubric/'.$nextApplication->id);
+        $rubricResponse->assertOk()
+            ->assertJsonPath('data.institution_name', 'Universitas Indonesia')
+            ->assertJsonPath('data.criteria.0.criteria', 'Kompetensi praktik')
+            ->assertJsonPath('data.grade_scale.0.grade', 'S');
+
+        $outsider = User::factory()->create(['role' => 'mentor']);
+        $this->actingAs($outsider, 'sanctum')
+            ->getJson('/api/evaluations/rubric/'.$nextApplication->id)
+            ->assertForbidden();
+
+        $evaluationId = $evaluationResponse->json('data.id');
+        $certificateResponse = $this->actingAs($this->mentor, 'sanctum')
+            ->postJson("/api/evaluations/{$evaluationId}/generate-certificate");
+        $certificateResponse->assertCreated();
+
+        $this->getJson('/api/public/verify-cert/'.$certificateResponse->json('data.qr_hash'))
+            ->assertOk()
+            ->assertJsonPath('data.evaluation.criteria_scores.0.criteria', 'Kompetensi praktik')
+            ->assertJsonPath('data.evaluation.grade_letter', 'S')
+            ->assertJsonPath('data.evaluation.final_score', '85.00');
+
+        $pdfResponse = $this->actingAs($this->mentor, 'sanctum')
+            ->get('/api/certificates/'.$certificateResponse->json('data.id').'/download');
+        $this->assertPdfHasTwoPages($pdfResponse->assertOk()->getContent());
+    }
+
     public function test_mentor_evaluates_university_intern_with_technical_scores_and_generates_verifiable_certificate(): void
     {
         $this->actingAs($this->mentor, 'sanctum')->postJson('/api/evaluations', [

@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Evaluation;
+use App\Models\InstitutionEvaluationRubric;
 use App\Models\InternApplication;
 use App\Models\Logbook;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\EffectiveWorkingDaysCalculator;
+use App\Services\EvaluationScoring;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -104,18 +106,46 @@ class EvaluationController extends Controller
         }
     }
 
-    public function store(Request $request, EffectiveWorkingDaysCalculator $workingDays): JsonResponse
+    public function rubric(Request $request, InternApplication $application): JsonResponse
+    {
+        $mentor = $request->user();
+        $intern = $application->user;
+        $isAssignedApplication = InternApplication::query()
+            ->forMentor((int) $mentor->id)
+            ->whereKey($application->id)
+            ->exists();
+        if (! $mentor->isMentorContext() || ! $intern || ! $isAssignedApplication) {
+            return $this->errorResponse('Anda tidak berhak melihat standar penilaian institusi ini.', 403);
+        }
+
+        $rubric = InstitutionEvaluationRubric::query()
+            ->where('institution_key', InstitutionEvaluationRubric::keyFor($application->institution_name))
+            ->first();
+
+        return $this->successResponse($rubric, 'Standar penilaian institusi berhasil dimuat.');
+    }
+
+    public function store(Request $request, EffectiveWorkingDaysCalculator $workingDays, EvaluationScoring $scoring): JsonResponse
     {
         $validated = $request->validate([
             'intern_id' => ['required', 'integer', 'exists:users,id'],
-            'score_discipline' => ['required', 'numeric', 'min:0', 'max:100'],
-            'score_quality' => ['required', 'numeric', 'min:0', 'max:100'],
-            'score_initiative' => ['required', 'numeric', 'min:0', 'max:100'],
-            'score_teamwork' => ['required', 'numeric', 'min:0', 'max:100'],
-            'score_softskill' => ['required', 'numeric', 'min:0', 'max:100'],
+            'criteria_scores' => ['sometimes', 'array', 'min:1', 'max:30'],
+            'criteria_scores.*.criteria' => ['required', 'string', 'max:255'],
+            'criteria_scores.*.score' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'criteria_scores.*.weight' => ['nullable', 'numeric', 'gt:0', 'max:1000'],
+            'criteria_scores.*.max_score' => ['nullable', 'numeric', 'gt:0', 'max:1000'],
+            'score_discipline' => ['required_without:criteria_scores', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'score_quality' => ['required_without:criteria_scores', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'score_initiative' => ['required_without:criteria_scores', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'score_teamwork' => ['required_without:criteria_scores', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'score_softskill' => ['required_without:criteria_scores', 'nullable', 'numeric', 'min:0', 'max:100'],
             'technical_scores' => ['nullable', 'array', 'max:7'],
             'technical_scores.*.criteria' => ['required', 'string', 'max:255', 'distinct'],
             'technical_scores.*.score' => ['required', 'numeric', 'min:0', 'max:100'],
+            'grade_scale' => ['sometimes', 'array', 'min:1', 'max:10'],
+            'grade_scale.*.grade' => ['required', 'string', 'max:10', 'distinct'],
+            'grade_scale.*.min_score' => ['required', 'numeric', 'min:0', 'max:100'],
+            'grade_scale.*.description' => ['required', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -134,27 +164,67 @@ class EvaluationController extends Controller
         }
 
         $technicalScores = $validated['technical_scores'] ?? [];
-        if (count($technicalScores) === 0) {
+        $criteriaScores = $validated['criteria_scores'] ?? [];
+        if ($criteriaScores === []) {
+            if ($technicalScores === []) {
+                throw ValidationException::withMessages([
+                    'technical_scores' => 'Isi kriteria penilaian institusi sebelum menyimpan evaluasi.',
+                    'criteria_scores' => 'Isi kriteria penilaian institusi sebelum menyimpan evaluasi.',
+                ]);
+            }
+            foreach (['score_discipline', 'score_quality', 'score_initiative', 'score_teamwork', 'score_softskill'] as $field) {
+                $criteriaScores[] = [
+                    'criteria' => match ($field) {
+                        'score_discipline' => 'Disiplin',
+                        'score_quality' => 'Perilaku dan Sopan Santun',
+                        'score_initiative' => 'Inisiatif',
+                        'score_teamwork' => 'Motivasi',
+                        default => 'Komunikasi dan Kerja Sama',
+                    },
+                    'score' => $validated[$field],
+                    'weight' => 1,
+                    'max_score' => 100,
+                ];
+            }
+            foreach ($technicalScores as $item) {
+                $criteriaScores[] = ['criteria' => $item['criteria'], 'score' => $item['score'], 'weight' => 1, 'max_score' => 100];
+            }
+        }
+
+        $criteriaScores = array_map(static function (array $item): array {
+            return [
+                'criteria' => trim($item['criteria']),
+                'score' => (float) $item['score'],
+                'weight' => (float) ($item['weight'] ?? 1),
+                'max_score' => (float) ($item['max_score'] ?? 100),
+            ];
+        }, $criteriaScores);
+        if (collect($criteriaScores)->contains(static fn (array $item): bool => $item['criteria'] === '' || $item['score'] > $item['max_score'])) {
             throw ValidationException::withMessages([
-                'technical_scores' => 'Peserta wajib memiliki minimal satu nilai teknis.',
+                'criteria_scores' => 'Nama kriteria harus diisi dan nilai tidak boleh melebihi nilai maksimum kriterianya.',
+            ]);
+        }
+        $normalizedCriteria = array_map(static fn (array $item): string => mb_strtolower($item['criteria']), $criteriaScores);
+        if (count(array_unique($normalizedCriteria)) !== count($normalizedCriteria)) {
+            throw ValidationException::withMessages([
+                'criteria_scores' => 'Nama kriteria penilaian tidak boleh duplikat.',
             ]);
         }
 
-        $technicalScores = array_map(static fn (array $item): array => [
-            'criteria' => trim($item['criteria']),
-            'score' => (float) $item['score'],
-        ], $technicalScores);
-        if (collect($technicalScores)->contains(static fn (array $item): bool => $item['criteria'] === '')) {
+        $rubricKey = InstitutionEvaluationRubric::keyFor($application->institution_name);
+        $institutionRubric = InstitutionEvaluationRubric::query()->where('institution_key', $rubricKey)->first();
+        $gradeScale = $validated['grade_scale'] ?? $institutionRubric?->grade_scale ?? $scoring->defaultGradeScale();
+        $gradeThresholds = array_map(static fn (array $item): float => (float) $item['min_score'], $gradeScale);
+        if (! in_array(0.0, $gradeThresholds, true) || count(array_unique($gradeThresholds)) !== count($gradeThresholds)) {
             throw ValidationException::withMessages([
-                'technical_scores' => 'Nama aspek teknis tidak boleh kosong.',
+                'grade_scale' => 'Skala predikat harus memiliki batas nilai 0 dan setiap batas harus berbeda.',
             ]);
         }
-        $normalizedCriteria = array_map(static fn (array $item): string => mb_strtolower($item['criteria']), $technicalScores);
-        if (count(array_unique($normalizedCriteria)) !== count($normalizedCriteria)) {
-            throw ValidationException::withMessages([
-                'technical_scores' => 'Nama aspek teknis tidak boleh duplikat.',
-            ]);
-        }
+        $gradeScale = array_map(static fn (array $item): array => [
+            'grade' => trim($item['grade']),
+            'min_score' => (float) $item['min_score'],
+            'description' => trim($item['description']),
+        ], $gradeScale);
 
         $endDateStr = Carbon::parse($application->end_date)->toDateString();
         if (now()->toDateString() < $endDateStr) {
@@ -172,35 +242,44 @@ class EvaluationController extends Controller
             return $this->errorResponse('Metrik hari kerja belum dapat dihitung. Evaluasi belum disimpan.', 503);
         }
 
-        $skillScores = [
-            (float) $validated['score_discipline'],
-            (float) $validated['score_quality'],
-            (float) $validated['score_initiative'],
-            (float) $validated['score_teamwork'],
-            (float) $validated['score_softskill'],
-        ];
-        $allScores = array_merge($skillScores, array_column($technicalScores, 'score'));
-        $finalScore = round(array_sum($allScores) / count($allScores), 2);
-        $gradeLetter = $this->gradeFor($finalScore);
+        $scoreSummary = $scoring->weightedAverage($criteriaScores);
+        $finalScore = $scoreSummary['final_score'];
+        $grade = $scoring->gradeFor($finalScore, $gradeScale);
+        $legacyFields = array_intersect_key($validated, array_flip([
+            'score_discipline', 'score_quality', 'score_initiative', 'score_teamwork', 'score_softskill',
+        ]));
 
-        $evaluation = DB::transaction(function () use ($application, $mentor, $validated, $metrics, $finalScore, $gradeLetter, $technicalScores): Evaluation {
+        $evaluation = DB::transaction(function () use ($application, $mentor, $validated, $metrics, $finalScore, $grade, $criteriaScores, $gradeScale, $legacyFields, $technicalScores, $rubricKey): Evaluation {
+            $legacyValues = array_fill_keys([
+                'score_discipline', 'score_quality', 'score_initiative', 'score_teamwork', 'score_softskill',
+            ], null);
             $evaluation = Evaluation::updateOrCreate(
                 ['intern_application_id' => $application->id],
-                [
+                array_merge($legacyValues, $legacyFields, [
                     'mentor_id' => $mentor->id,
-                    'score_discipline' => $validated['score_discipline'],
-                    'score_quality' => $validated['score_quality'],
-                    'score_initiative' => $validated['score_initiative'],
-                    'score_teamwork' => $validated['score_teamwork'],
-                    'score_softskill' => $validated['score_softskill'],
-                    'technical_scores' => $technicalScores ?: null,
+                    'technical_scores' => array_key_exists('criteria_scores', $validated) ? null : $technicalScores,
+                    'criteria_scores' => $criteriaScores,
+                    'grade_scale' => $gradeScale,
                     'task_average' => 0,
                     'attendance_percentage' => $metrics['attendance_percentage'],
                     'final_score' => $finalScore,
-                    'grade_letter' => $gradeLetter,
+                    'grade_letter' => $grade['grade'],
                     'notes' => $validated['notes'] ?? null,
                     'remarks' => $validated['notes'] ?? null,
                     'evaluated_at' => now(),
+                ]),
+            );
+
+            InstitutionEvaluationRubric::updateOrCreate(
+                ['institution_key' => $rubricKey],
+                [
+                    'institution_name' => $application->institution_name,
+                    'criteria' => array_map(static fn (array $item): array => [
+                        'criteria' => $item['criteria'],
+                        'weight' => $item['weight'],
+                        'max_score' => $item['max_score'],
+                    ], $criteriaScores),
+                    'grade_scale' => $gradeScale,
                 ],
             );
 
@@ -211,12 +290,15 @@ class EvaluationController extends Controller
 
         $evaluation->load(['intern.division', 'mentor', 'internApplication.certificate']);
         $evaluation->setAttribute('evaluation_summary', sprintf(
-            'Nilai akhir %s (%s), berdasarkan %d aspek penilaian dengan bobot sama.',
+            'Nilai akhir %s (%s), berdasarkan %d kriteria institusi dengan total bobot %s.',
             number_format($finalScore, 2),
-            $gradeLetter,
-            count($allScores),
+            $grade['grade'],
+            count($criteriaScores),
+            number_format($scoreSummary['total_weight'], 2),
         ));
-        $evaluation->setAttribute('grade_description', $this->descriptionFor($finalScore));
+        $evaluation->setAttribute('grade_description', $grade['description']);
+        $evaluation->setAttribute('criteria_scores', $criteriaScores);
+        $evaluation->setAttribute('grade_scale', $gradeScale);
         $evaluation->setAttribute('education_level', $application->educationLevel());
         $evaluation->setAttribute('metrics', $metrics);
 
@@ -306,25 +388,5 @@ class EvaluationController extends Controller
             'total_working_days' => $totalWorkingDays,
             'attendance_percentage' => $totalWorkingDays === 0 ? 0 : round(($attendanceTotal / $totalWorkingDays) * 100, 2),
         ];
-    }
-
-    private function gradeFor(float $score): string
-    {
-        return match (true) {
-            $score >= 90 => 'A',
-            $score >= 75 => 'B',
-            $score >= 60 => 'C',
-            default => 'D',
-        };
-    }
-
-    private function descriptionFor(float $score): string
-    {
-        return match (true) {
-            $score >= 90 => 'SANGAT BAIK',
-            $score >= 75 => 'BAIK',
-            $score >= 60 => 'CUKUP',
-            default => 'KURANG',
-        };
     }
 }

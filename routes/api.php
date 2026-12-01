@@ -191,6 +191,7 @@ Route::middleware(['auth:sanctum', 'account.expiration'])->group(function () {
     Route::prefix('evaluations')->group(function () {
         Route::get('/', [EvaluationController::class, 'index']);
         Route::middleware('role:mentor,intern')->get('/metrics/{intern}', [EvaluationController::class, 'metrics']);
+        Route::middleware('role:mentor')->get('/rubric/{application}', [EvaluationController::class, 'rubric']);
         Route::get('/{intern}', [EvaluationController::class, 'show'])->middleware('role:mentor,intern');
 
         Route::middleware('role:mentor')->group(function () {

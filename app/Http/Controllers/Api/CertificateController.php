@@ -7,6 +7,7 @@ use App\Models\Certificate;
 use App\Models\Evaluation;
 use App\Models\InternApplication;
 use App\Models\User;
+use App\Services\EvaluationScoring;
 use App\Traits\ApiResponse;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Endroid\QrCode\Color\Color;
@@ -61,7 +62,7 @@ class CertificateController extends Controller
         return $this->issueForIntern($intern, $certificateNumber);
     }
 
-    public function preview(Request $request, InternApplication $application)
+    public function preview(Request $request, InternApplication $application, EvaluationScoring $scoring)
     {
         $request->merge([
             'certificate_number' => trim((string) $request->input(
@@ -79,7 +80,7 @@ class CertificateController extends Controller
         ]);
         $certificateNumber = $validated['certificate_number']
             ?: ($certificate->certificate_number ?: 'DRAFT / BELUM DITERBITKAN');
-        $data = $this->certificatePdfData($certificate, $application, $certificateNumber);
+        $data = $this->certificatePdfData($certificate, $application, $certificateNumber, $scoring);
         $pdf = Pdf::loadView('pdf.certificate', $data)->setPaper('a4', 'landscape');
 
         return $pdf->stream('Preview-Sertifikat-'.Str::slug($application->user?->name ?? 'Peserta').'.pdf');
@@ -125,7 +126,7 @@ class CertificateController extends Controller
      */
     public function verify(string $hash): JsonResponse
     {
-        $certificate = Certificate::with(['intern.division', 'intern.evaluations.mentor', 'intern.activeApplication'])
+        $certificate = Certificate::with(['intern.division', 'internApplication.user.division', 'internApplication.evaluation.mentor'])
             ->where('qr_hash', $hash)
             ->first();
 
@@ -133,20 +134,27 @@ class CertificateController extends Controller
             return $this->errorResponse('Sertifikat digital tidak ditemukan atau kode QR tidak valid pada basis data Diskominfo', 404);
         }
 
-        $evaluation = $certificate->intern->evaluations->first();
-        $application = $certificate->intern->activeApplication;
+        $application = $certificate->internApplication;
+        $evaluation = $application?->evaluation;
+        $criteriaScores = $evaluation?->criteriaBreakdown($application) ?? [];
+        $gradeScale = $evaluation?->grade_scale ?: app(EvaluationScoring::class)->defaultGradeScale();
+        $grade = app(EvaluationScoring::class)->gradeFor((float) ($evaluation?->final_score ?? 0), $gradeScale);
         $data = [
             'valid' => true,
             'certificate_number' => $certificate->certificate_number,
             'qr_hash' => $certificate->qr_hash,
             'issued_at' => $certificate->issued_at?->format('d F Y, H:i:s T'),
             'intern' => [
-                'name' => $certificate->intern->name,
-                'email' => $certificate->intern->email,
+                'name' => $application?->user?->name ?? $certificate->intern->name,
+                'email' => $application?->user?->email ?? $certificate->intern->email,
                 'institution' => $application?->institution_name ?? 'Peserta Magang',
                 'division' => $certificate->intern->division?->name ?? 'Dinas Kominfo',
             ],
             'evaluation' => $evaluation ? [
+                'criteria_scores' => $criteriaScores,
+                'grade_scale' => $gradeScale,
+                'grade_letter' => $grade['grade'],
+                'grade_description' => $grade['description'],
                 'score_discipline' => $evaluation->score_discipline,
                 'score_quality' => $evaluation->score_quality,
                 'score_softskill' => $evaluation->score_softskill,
@@ -165,7 +173,7 @@ class CertificateController extends Controller
      */
     public function myCertificate(Request $request): JsonResponse
     {
-        $certificate = Certificate::with(['intern.division', 'intern.evaluations.mentor', 'intern.activeApplication'])
+        $certificate = Certificate::with(['intern.division', 'intern.evaluations.mentor', 'intern.activeApplication', 'internApplication.evaluation'])
             ->whereHas('internApplication', fn ($q) => $q->where('user_id', $request->user()->id))
             ->first();
 
@@ -179,9 +187,9 @@ class CertificateController extends Controller
     /**
      * Render & download official certificate PDF dynamically.
      */
-    public function downloadPdf(Request $request, string $id)
+    public function downloadPdf(Request $request, string $id, EvaluationScoring $scoring)
     {
-        $certificate = Certificate::with(['intern.division', 'intern.evaluations.mentor', 'intern.activeApplication'])
+        $certificate = Certificate::with(['intern.division', 'internApplication.user.division', 'internApplication.evaluation.mentor'])
             ->findOrFail($id);
 
         if ($request->user()->activeRole() === 'intern'
@@ -193,7 +201,7 @@ class CertificateController extends Controller
         if ($request->user()->activeRole() === 'mentor') {
             abort_unless($request->user()->canMentorApplication($application), 404);
         }
-        $data = $this->certificatePdfData($certificate, $application, $certificate->certificate_number);
+        $data = $this->certificatePdfData($certificate, $application, $certificate->certificate_number, $scoring);
         $pdf = Pdf::loadView('pdf.certificate', $data)->setPaper('a4', 'landscape');
 
         return $pdf->download('Sertifikat-'.Str::slug($certificate->intern->name).'.pdf');
@@ -206,6 +214,7 @@ class CertificateController extends Controller
         Certificate $certificate,
         InternApplication $application,
         string $certificateNumber,
+        EvaluationScoring $scoring,
     ): array {
         $application->loadMissing(['user.division', 'division', 'evaluation.mentor']);
         $intern = $application->user;
@@ -220,31 +229,9 @@ class CertificateController extends Controller
                 ->first()
             : null;
         $educationLevel = $application->educationLevel();
-        $technicalScores = $evaluation?->technical_scores ?? [];
-        if ($technicalScores === []) {
-            if ($educationLevel === 'SMK') {
-                $technicalScores = $application->penilaianSmk()
-                    ->orderBy('aspek')
-                    ->get()
-                    ->map(fn ($item): array => ['criteria' => $item->aspek, 'score' => (float) $item->nilai])
-                    ->all();
-            } else {
-                $technicalScores = DB::table('penilaian_kuliah')
-                    ->where('intern_application_id', $application->id)
-                    ->orderBy('id')
-                    ->get()
-                    ->map(fn ($item): array => ['criteria' => $item->aspek, 'score' => (float) $item->nilai])
-                    ->all();
-            }
-        }
-
-        $skillScores = [
-            ['criteria' => 'Disiplin', 'score' => $evaluation?->score_discipline],
-            ['criteria' => 'Perilaku dan Sopan Santun', 'score' => $evaluation?->score_quality],
-            ['criteria' => 'Inisiatif dan Kreativitas', 'score' => $evaluation?->score_initiative],
-            ['criteria' => 'Motivasi', 'score' => $evaluation?->score_teamwork],
-            ['criteria' => 'Komunikasi dan Kerjasama', 'score' => $evaluation?->score_softskill],
-        ];
+        $criteriaScores = $evaluation?->criteriaBreakdown($application) ?? [];
+        $gradeScale = $evaluation?->grade_scale ?: $scoring->defaultGradeScale();
+        $grade = $scoring->gradeFor((float) ($evaluation?->final_score ?? 0), $gradeScale);
         $pdfCertificate = clone $certificate;
         $pdfCertificate->certificate_number = $certificateNumber;
         $verifyUrl = $certificate->qr_hash && $certificateNumber === $certificate->certificate_number
@@ -273,10 +260,10 @@ class CertificateController extends Controller
             'verify_url' => $verifyUrl,
             'qr_code_data_uri' => $qrCodeDataUri,
             'education_level' => $educationLevel,
-            'technical_scores' => $technicalScores,
-            'skill_scores' => $skillScores,
-            'grade_description' => $this->descriptionFor((float) ($evaluation?->final_score ?? 0)),
-            'grade_letter' => $this->gradeFor((float) ($evaluation?->final_score ?? 0)),
+            'criteria_scores' => $criteriaScores,
+            'grade_scale' => $gradeScale,
+            'grade_description' => $grade['description'],
+            'grade_letter' => $grade['grade'],
             'duration_months' => max(1, (int) ceil($application->start_date?->diffInMonths($application->end_date) ?? 1)),
             'issued_date' => $certificate->issued_at ?? now(),
             'mentor_nip' => $evaluation?->mentor?->nip,
@@ -347,25 +334,5 @@ class CertificateController extends Controller
             $romanMonths[(int) now()->format('n')],
             now()->format('Y'),
         );
-    }
-
-    private function gradeFor(float $score): string
-    {
-        return match (true) {
-            $score >= 90 => 'A',
-            $score >= 75 => 'B',
-            $score >= 60 => 'C',
-            default => 'D',
-        };
-    }
-
-    private function descriptionFor(float $score): string
-    {
-        return match (true) {
-            $score >= 90 => 'SANGAT BAIK',
-            $score >= 75 => 'BAIK',
-            $score >= 60 => 'CUKUP',
-            default => 'KURANG',
-        };
     }
 }
