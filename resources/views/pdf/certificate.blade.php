@@ -31,8 +31,6 @@
         $endDateText = $application?->end_date
             ? \Carbon\Carbon::parse($application->end_date)->locale('id')->translatedFormat('d F Y')
             : '-';
-        $totalWeight = collect($criteria_scores)->sum(fn ($item) => (float) ($item['weight'] ?? 1));
-        $sortedGradeScale = collect($grade_scale)->sortByDesc('min_score');
     @endphp
     <style>
         @page { size: 297mm 210mm; margin: 0; }
@@ -86,16 +84,11 @@
         .score-table .number { width: 38px; text-align: center; }
         .score-table .criteria { text-align: left; }
         .score-table .score { width: 105px; text-align: center; }
-        .score-table .weight { width: 60px; text-align: center; }
         .summary { margin: 6px 0; font-size: 9.5pt; font-weight: bold; }
         .summary-grade { padding-left: 18px; }
         .bottom-layout { width: 100%; margin-top: 6px; table-layout: fixed; }
         .bottom-layout td { vertical-align: bottom; }
-        .scale-cell { width: 44%; }
-        .scale-title { margin: 0 0 3px; font-size: 8pt; font-weight: bold; }
-        .scale-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; text-align: center; background: #ffffff; }
-        .scale-table th, .scale-table td { padding: 2.5px 4px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
-        .mentor-signature { width: 56%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
+        .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
         .mentor-signature-space { height: 60px; }
     </style>
 </head>
@@ -188,24 +181,23 @@
         <div class="transcript-divider"></div>
 
         <table class="score-table">
-            <thead><tr><th class="number">NO.</th><th class="criteria">KRITERIA PENILAIAN INSTITUSI</th><th class="score">NILAI / SKALA</th><th class="weight">BOBOT</th></tr></thead>
+            <thead><tr><th class="number">NO.</th><th class="criteria">KRITERIA PENILAIAN INSTITUSI</th><th class="score">NILAI</th></tr></thead>
             <tbody>
                 @forelse ($criteria_scores as $index => $item)
                     <tr>
                         <td class="number">{{ $index + 1 }}</td>
                         <td class="criteria">{{ $item['criteria'] ?? 'Kriteria penilaian' }}</td>
-                        <td class="score">{{ number_format((float) ($item['score'] ?? 0), 2) }} / {{ number_format((float) ($item['max_score'] ?? 100), 2) }}</td>
-                        <td class="weight">{{ number_format((float) ($item['weight'] ?? 1), 2) }}</td>
+                        <td class="score">{{ number_format((float) ($item['score'] ?? 0), 2) }}</td>
                     </tr>
                 @empty
-                    <tr><td class="number">-</td><td class="criteria">Belum ada rincian kriteria</td><td class="score">-</td><td class="weight">-</td></tr>
+                    <tr><td class="number">-</td><td class="criteria">Belum ada rincian kriteria</td><td class="score">-</td></tr>
                 @endforelse
-                <tr><td class="number"></td><td><strong>Total bobot kriteria</strong></td><td class="score"></td><td class="weight"><strong>{{ number_format($totalWeight, 2) }}</strong></td></tr>
+                <tr><td class="number"></td><td class="criteria"><strong>Nilai Akhir</strong></td><td class="score"><strong>{{ number_format((float) ($evaluation?->final_score ?? 0), 2) }}</strong></td></tr>
             </tbody>
         </table>
 
         <div class="summary">
-            Rata-rata tertimbang: {{ number_format((float) ($evaluation?->final_score ?? 0), 2) }} ({{ $grade_letter }})
+            Predikat: {{ $grade_letter }}
             <span class="summary-grade">Sebutan: {{ mb_strtoupper($grade_description) }}</span>
         </div>
 
@@ -213,17 +205,6 @@
                 <tr><td style="vertical-align: bottom;">
         <table class="bottom-layout">
             <tr>
-                <td class="scale-cell">
-                    <p class="scale-title">ACUAN PREDIKAT INSTITUSI</p>
-                    <table class="scale-table">
-                        <thead><tr><th>NILAI MINIMUM</th><th>PREDIKAT</th><th>SEBUTAN</th></tr></thead>
-                        <tbody>
-                            @foreach ($sortedGradeScale as $grade)
-                                <tr><td>{{ number_format((float) $grade['min_score'], 2) }}</td><td>{{ $grade['grade'] }}</td><td>{{ mb_strtoupper($grade['description']) }}</td></tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </td>
                 <td class="mentor-signature">
                     <div>Tanjung, {{ $issuedDateText }}</div>
                     <div>Kabid {{ $divisionName }}</div>

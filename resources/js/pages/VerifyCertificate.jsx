@@ -152,18 +152,19 @@ export default function VerifyCertificate({ defaultHash = '', onBack }) {
                       Hasil Evaluasi Akhir Kinerja Magang
                     </span>
                     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                      <table className="w-full min-w-[440px] text-left text-xs">
-                        <thead className="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th className="px-3 py-2">Kriteria institusi</th><th className="px-3 py-2 text-right">Nilai / skala</th><th className="px-3 py-2 text-right">Bobot</th></tr></thead>
+                      <table className="w-full min-w-[360px] text-left text-xs">
+                        <thead className="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th className="px-3 py-2">Kriteria penilaian institusi</th><th className="px-3 py-2 text-right">Nilai</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">
                           {(result.evaluation.criteria_scores || result.evaluation.technical_scores || []).map((item, index) => (
-                            <tr key={`${item.criteria}-${index}`}><td className="px-3 py-2 text-slate-600">{item.criteria}</td><td className="px-3 py-2 text-right font-mono text-slate-900">{Number(item.score).toFixed(2)} / {Number(item.max_score ?? 100).toFixed(2)}</td><td className="px-3 py-2 text-right text-slate-600">{Number(item.weight ?? 1).toFixed(2)}</td></tr>
+                            <tr key={`${item.criteria}-${index}`}><td className="px-3 py-2 text-slate-600">{item.criteria}</td><td className="px-3 py-2 text-right font-mono text-slate-900">{Number(item.score).toFixed(2)}</td></tr>
                           ))}
+                          <tr className="bg-slate-50 font-bold"><td className="px-3 py-2 text-slate-800">Nilai Akhir</td><td className="px-3 py-2 text-right font-mono text-slate-900">{Number(result.evaluation.final_score).toFixed(2)}</td></tr>
                         </tbody>
                       </table>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs">
-                      <span className="font-semibold text-slate-600">Acuan predikat institusi: {(result.evaluation.grade_scale || []).map((grade) => `${grade.grade} ≥ ${Number(grade.min_score).toFixed(2)} ${grade.description}`).join(' · ') || `Predikat ${result.evaluation.grade_letter || '-'}`}</span>
-                      <span className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-700">Rata-rata tertimbang: {Number(result.evaluation.final_score).toFixed(2)} · {result.evaluation.grade_letter || '-'}</span>
+                      <span className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-700">Predikat: {result.evaluation.grade_letter || '-'}</span>
+                      <span className="font-semibold text-slate-600">Sebutan: {result.evaluation.grade_description || '-'}</span>
                     </div>
                   </div>
                 )}

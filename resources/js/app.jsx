@@ -352,11 +352,11 @@ function MainApp() {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
         <main className="flex-1">
-          {localStorage.getItem('intern_tracking_code') ? <ApplicationController onLogin={() => setCurrentTab('login')} onBack={() => setCurrentTab('home')} /> : <LandingPage
+          <LandingPage
             onNavigateLogin={() => setCurrentTab('login')}
             onNavigateRegister={() => setCurrentTab('apply')}
             onNavigateTracking={() => setCurrentTab('track')}
-          />}
+          />
         </main>
         <Footer />
       </div>
