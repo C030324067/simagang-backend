@@ -63,7 +63,7 @@
         .biodata .colon { width: 12px; text-align: center; }
         .intern-name { font-weight: bold; text-transform: uppercase; }
         .description { width: 82%; margin: 12px auto 8px; font-size: 11pt; line-height: 1.35; text-align: center; }
-        .result-badge { display: table; width: auto; max-width: 82%; margin: 0 auto; padding: 6px 14px; border: 1.5px solid #b59449; font-size: 13.5pt; font-weight: bold; line-height: 1.3; text-align: center; overflow-wrap: break-word; }
+        .result-badge { display: table; width: auto; max-width: 82%; margin: 4px auto 0; padding: 10px 22px; border: 1.5px solid #b59449; font-size: 13.5pt; font-weight: bold; line-height: 1.45; text-align: center; overflow-wrap: break-word; }
         .certificate-footer { width: 100%; margin-top: 10px; table-layout: fixed; }
         .certificate-footer td { vertical-align: bottom; }
         .qr-cell { width: 45%; }
