@@ -122,6 +122,10 @@ class EvaluationController extends Controller
             ->where('institution_key', InstitutionEvaluationRubric::keyFor($application->institution_name))
             ->first();
 
+        if ($rubric) {
+            $rubric->setAttribute('criteria', Evaluation::withoutDefaultCriteriaWhenInstitutionCriteriaExist($rubric->criteria ?? []));
+        }
+
         return $this->successResponse($rubric, 'Standar penilaian institusi berhasil dimuat.');
     }
 

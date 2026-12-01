@@ -81,8 +81,9 @@
         .section-title { margin: 0 0 3px; font-size: 9pt; font-weight: bold; }
         .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; background: #ffffff; }
         .score-table th, .score-table td { padding: 2.5px 6px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
-        .score-table .number { width: 38px; text-align: center; }
+        .score-table .number { width: 36px; text-align: center; }
         .score-table .criteria { text-align: left; }
+        .score-table th.criteria { text-align: center; }
         .score-table .score { width: 105px; text-align: center; }
         .summary { margin: 6px 0; font-size: 9.5pt; font-weight: bold; }
         .summary-grade { padding-left: 18px; }

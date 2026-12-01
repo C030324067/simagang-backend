@@ -70,7 +70,31 @@ class Evaluation extends Model
     public function criteriaBreakdown(?InternApplication $application = null): array
     {
         if (is_array($this->criteria_scores) && $this->criteria_scores !== []) {
-            return $this->criteria_scores;
+            return self::withoutDefaultCriteriaWhenInstitutionCriteriaExist($this->criteria_scores);
+        }
+
+        $application ??= $this->internApplication;
+        if ($application) {
+            $legacyScores = $application->educationLevel() === 'SMK'
+                ? $application->penilaianSmk
+                : $application->penilaianKuliah;
+            if ($legacyScores->isNotEmpty()) {
+                return $legacyScores->map(static fn ($item): array => [
+                    'criteria' => (string) $item->aspek,
+                    'score' => (float) $item->nilai,
+                    'weight' => 1,
+                    'max_score' => 100,
+                ])->all();
+            }
+        }
+
+        if (is_array($this->technical_scores) && $this->technical_scores !== []) {
+            return array_map(static fn (array $item): array => [
+                'criteria' => (string) $item['criteria'],
+                'score' => (float) $item['score'],
+                'weight' => (float) ($item['weight'] ?? 1),
+                'max_score' => (float) ($item['max_score'] ?? 100),
+            ], array_filter($this->technical_scores, static fn ($item): bool => is_array($item) && isset($item['criteria'], $item['score'])));
         }
 
         $legacyFields = [
@@ -87,33 +111,32 @@ class Evaluation extends Model
                 $criteria[] = ['criteria' => $label, 'score' => (float) $this->{$field}, 'weight' => 1, 'max_score' => 100];
             }
         }
-        foreach ($this->technical_scores ?? [] as $item) {
-            if (isset($item['criteria'], $item['score'])) {
-                $criteria[] = ['criteria' => (string) $item['criteria'], 'score' => (float) $item['score'], 'weight' => 1, 'max_score' => 100];
-            }
+
+        return $criteria;
+    }
+
+    /** @param array<int, array<string, mixed>> $criteria */
+    public static function withoutDefaultCriteriaWhenInstitutionCriteriaExist(array $criteria): array
+    {
+        $defaultLabels = [
+            'disiplin',
+            'perilaku dan sopan santun',
+            'inisiatif',
+            'motivasi',
+            'komunikasi dan kerja sama',
+            'tanggung jawab',
+        ];
+        $hasInstitutionCriteria = collect($criteria)->contains(
+            static fn (array $item): bool => ! in_array(mb_strtolower(trim((string) ($item['criteria'] ?? ''))), $defaultLabels, true),
+        );
+
+        if (! $hasInstitutionCriteria) {
+            return $criteria;
         }
 
-        $application ??= $this->internApplication;
-        if ($application) {
-            $legacyScores = $application->educationLevel() === 'SMK'
-                ? $application->penilaianSmk
-                : $application->penilaianKuliah;
-            foreach ($legacyScores as $item) {
-                $criteria[] = ['criteria' => (string) $item->aspek, 'score' => (float) $item->nilai, 'weight' => 1, 'max_score' => 100];
-            }
-        }
-
-        $unique = [];
-        $seen = [];
-        foreach ($criteria as $item) {
-            $key = mb_strtolower(trim($item['criteria']));
-            if ($key === '' || isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $unique[] = $item;
-        }
-
-        return $unique;
+        return array_values(array_filter(
+            $criteria,
+            static fn (array $item): bool => ! in_array(mb_strtolower(trim((string) ($item['criteria'] ?? ''))), $defaultLabels, true),
+        ));
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Division;
+use App\Models\Evaluation;
 use App\Models\InternApplication;
 use App\Models\User;
 use Carbon\Carbon;
@@ -51,6 +52,33 @@ class CertificateVerificationTest extends TestCase
             'division_id' => $this->division->id,
             'mentor_id' => $this->mentor->id,
         ]);
+    }
+
+    public function test_institutional_certificate_criteria_exclude_default_diskominfo_scores(): void
+    {
+        $institutionCriteria = [
+            'Sikap/Sopan Santun',
+            'Kedisiplinan',
+            'Kesungguhan',
+            'Kemampuan Bekerja Mandiri',
+            'Kemampuan Bekerja Sama',
+            'Ketelitian',
+            'Kemampuan Mengemukakan Pendapat',
+            'Kemampuan Menyerap Hal Baru',
+            'Inisiatif dan Kreatifitas',
+            'Kepuasan Pemberi Kerja Praktek',
+        ];
+        $scores = array_merge(
+            array_map(static fn (string $criteria): array => ['criteria' => $criteria, 'score' => 90], [
+                'Disiplin', 'Perilaku dan Sopan Santun', 'Inisiatif', 'Motivasi', 'Komunikasi dan Kerja Sama',
+            ]),
+            array_map(static fn (string $criteria): array => ['criteria' => $criteria, 'score' => 94], $institutionCriteria),
+        );
+
+        $filtered = Evaluation::withoutDefaultCriteriaWhenInstitutionCriteriaExist($scores);
+
+        $this->assertCount(10, $filtered);
+        $this->assertSame($institutionCriteria, array_column($filtered, 'criteria'));
     }
 
     public function test_unified_institution_rubric_calculates_weighted_scores_and_is_used_for_certificate_verification(): void
