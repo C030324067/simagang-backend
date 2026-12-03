@@ -70,6 +70,8 @@ class AuthController extends Controller
             return $this->errorResponse('Password yang Anda masukkan salah.', 401);
         }
 
+        $user->restoreExpiredAccountDuringGracePeriod();
+
         if ($user->isIntern() && ! in_array($user->role, User::INTERNAL_ROLES, true) && $user->isExpired()) {
             $user->forceFill(['status_akun' => 'expired', 'is_active' => false])->save();
             $user->applications()

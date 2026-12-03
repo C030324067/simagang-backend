@@ -139,7 +139,9 @@ class User extends Authenticatable
         $endDate = $this->getAttribute('end_date') ?? $this->internApplication?->end_date;
 
         return $endDate
-            ? Carbon::parse($endDate)->addMonthsNoOverflow(self::ACCOUNT_EXPIRATION_GRACE_MONTHS)->endOfDay()
+            ? Carbon::parse($endDate, config('app.timezone'))
+                ->addMonthsNoOverflow(self::ACCOUNT_EXPIRATION_GRACE_MONTHS)
+                ->endOfDay()
             : null;
     }
 
@@ -154,9 +156,6 @@ class User extends Authenticatable
     {
         return $query
             ->whereIn('role', self::ACCOUNT_EXPIRATION_ROLES)
-            ->where(function (Builder $users): void {
-                $users->whereNull('status_akun')->orWhere('status_akun', '!=', 'expired');
-            })
             ->whereHas('internApplication', fn (Builder $applications) => $applications
                 ->whereNotNull('end_date')
                 ->whereDate('end_date', '>=', self::accountExpirationCutoffDate()));
@@ -168,13 +167,20 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($this->status_akun === 'expired') {
-            return true;
-        }
-
         $gracePeriodEnd = $this->gracePeriodEnd();
 
         return ! $gracePeriodEnd || now(config('app.timezone'))->greaterThan($gracePeriodEnd);
+    }
+
+    public function restoreExpiredAccountDuringGracePeriod(): bool
+    {
+        if (! $this->isIntern() || $this->status_akun !== 'expired' || $this->isExpired()) {
+            return false;
+        }
+
+        $this->forceFill(['status_akun' => 'approved', 'is_active' => true])->save();
+
+        return true;
     }
 
     public function isInternshipActive(): bool

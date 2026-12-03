@@ -17,6 +17,8 @@ class CheckAccountExpiration
             return $next($request);
         }
 
+        $user->restoreExpiredAccountDuringGracePeriod();
+
         if (! $user->isExpired()) {
             return $next($request);
         }
