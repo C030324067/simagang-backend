@@ -78,8 +78,8 @@
         .transcript-title { margin: 0; font-size: 15pt; font-weight: bold; text-align: center; }
         .transcript-divider { height: 0; margin: 4px 0 8px; border-bottom: 1.5px solid #000000; }
         .section-title { margin: 0 0 3px; font-size: 9pt; font-weight: bold; }
-        .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; background: #ffffff; }
-        .score-table th, .score-table td { padding: 2px 6px; border: 1px solid #000000; color: #000000 !important; background: #ffffff; }
+        .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; }
+        .score-table th, .score-table td { padding: 2px 6px; border: 1px solid #000000; color: #000000 !important; background: transparent; }
         .score-table .number { width: 36px; text-align: center; }
         .score-table .criteria { text-align: left; }
         .score-table th.criteria { text-align: center; }
@@ -93,7 +93,8 @@
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
         .mentor-signature-space { height: 60px; }
-        .certificate-watermark { position: fixed; z-index: -1; top: 50%; left: 50%; width: 50%; height: auto; opacity: 0.12; transform: translate(-50%, -50%); }
+        .certificate-watermark { position: fixed; z-index: 0; top: 65mm; left: 118.5mm; width: 60mm; height: auto; opacity: 0.12; }
+        .certificate-content { position: relative; z-index: 1; }
     </style>
 </head>
 <body>
@@ -103,7 +104,7 @@
     <div style="position: fixed; top: 8mm; left: 10mm; right: 10mm; bottom: 8mm; border: 4px solid #0f2c59;"></div>
     <div style="position: fixed; top: 9.8mm; left: 11.8mm; right: 11.8mm; bottom: 9.8mm; border: 1.5px solid #b59449;"></div>
 
-    <div style="padding: 13mm 17mm 0 17mm;">
+    <div class="certificate-content" style="padding: 13mm 17mm 0 17mm;">
         <table style="width: 100%; height: 184mm; border-collapse: collapse;">
                 <tr><td style="vertical-align: top;">
             <table class="letterhead">
@@ -181,7 +182,7 @@
 
     <div style="page-break-before: always;"></div>
 
-    <div style="padding: 13mm 17mm 0 17mm;">
+    <div class="certificate-content" style="padding: 13mm 17mm 0 17mm;">
         <table style="width: 100%; height: 184mm; border-collapse: collapse;">
                 <tr><td style="vertical-align: top;">
         <h1 class="transcript-title">DAFTAR NILAI</h1>
