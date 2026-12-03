@@ -10,7 +10,7 @@ class DeactivateExpiredInterns extends Command
 {
     protected $signature = 'app:deactivate-expired-interns';
 
-    protected $description = 'Menonaktifkan akun peserta yang melewati masa tenggang H+7.';
+    protected $description = 'Menonaktifkan akun peserta yang melewati masa tenggang satu bulan setelah magang selesai.';
 
     public function handle(): int
     {

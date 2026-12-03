@@ -16,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    public const ACCOUNT_EXPIRATION_GRACE_DAYS = 7;
+    public const ACCOUNT_EXPIRATION_GRACE_MONTHS = 1;
 
     public const ACCOUNT_EXPIRATION_ROLES = ['intern', 'peserta', 'pemohon'];
 
@@ -139,14 +139,14 @@ class User extends Authenticatable
         $endDate = $this->getAttribute('end_date') ?? $this->internApplication?->end_date;
 
         return $endDate
-            ? Carbon::parse($endDate)->addDays(self::ACCOUNT_EXPIRATION_GRACE_DAYS)->endOfDay()
+            ? Carbon::parse($endDate)->addMonthsNoOverflow(self::ACCOUNT_EXPIRATION_GRACE_MONTHS)->endOfDay()
             : null;
     }
 
     public static function accountExpirationCutoffDate(): string
     {
         return now(config('app.timezone'))
-            ->subDays(self::ACCOUNT_EXPIRATION_GRACE_DAYS)
+            ->subMonthsNoOverflow(self::ACCOUNT_EXPIRATION_GRACE_MONTHS)
             ->toDateString();
     }
 
