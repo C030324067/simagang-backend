@@ -93,9 +93,13 @@
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
         .mentor-signature-space { height: 60px; }
+        .certificate-watermark { position: fixed; z-index: -1; top: 50%; left: 50%; width: 50%; height: auto; opacity: 0.12; transform: translate(-50%, -50%); }
     </style>
 </head>
 <body>
+    @if ($logoTabalong)
+        <img class="certificate-watermark" src="{{ $logoTabalong }}" alt="">
+    @endif
     <div style="position: fixed; top: 8mm; left: 10mm; right: 10mm; bottom: 8mm; border: 4px solid #0f2c59;"></div>
     <div style="position: fixed; top: 9.8mm; left: 11.8mm; right: 11.8mm; bottom: 9.8mm; border: 1.5px solid #b59449;"></div>
 
