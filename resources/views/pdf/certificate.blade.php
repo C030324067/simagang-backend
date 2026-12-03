@@ -93,7 +93,7 @@
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
         .mentor-signature-space { height: 60px; }
-        .certificate-watermark { position: fixed; z-index: 0; top: 65mm; left: 118.5mm; width: 60mm; height: auto; opacity: 0.12; }
+        .certificate-watermark { position: fixed; z-index: 0; top: 57mm; left: 112.5mm; width: 72mm; height: auto; opacity: 0.12; }
         .certificate-content { position: relative; z-index: 1; }
     </style>
 </head>
