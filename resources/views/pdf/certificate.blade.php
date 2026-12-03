@@ -42,7 +42,9 @@
         .letterhead-left, .letterhead-right { width: 16%; }
         .letterhead-left { padding-right: 14px; text-align: right; }
         .letterhead-right { padding-left: 14px; text-align: left; }
-        .letterhead-left img, .letterhead-right img { height: 88px; width: auto; }
+        .letterhead-left img, .letterhead-right img { display: block; height: 76px; width: auto; }
+        .letterhead-left img { margin-left: auto; }
+        .letterhead-right img { margin-right: auto; }
         .letterhead-center { width: 68%; text-align: center; }
         .government { margin: 0; font-size: 13.5pt; font-weight: bold; }
         .department { margin: 2px 0; font-size: 18pt; font-weight: bold; }
@@ -80,7 +82,7 @@
         .section-title { margin: 0 0 3px; font-size: 9pt; font-weight: bold; }
         .score-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; }
         .score-table th, .score-table td { padding: 2px 6px; border: 1px solid #000000; color: #000000 !important; background: transparent; }
-        .score-table .number { width: 36px; text-align: center; }
+        .score-table .number { width: 30px; text-align: center; }
         .score-table .criteria { text-align: left; }
         .score-table th.criteria { text-align: center; }
         .score-table .score { width: 105px; text-align: center; }
@@ -93,7 +95,7 @@
         .bottom-layout td { vertical-align: bottom; }
         .mentor-signature { width: 100%; padding-top: 10px; font-size: 9.5pt; line-height: 1.35; text-align: right; }
         .mentor-signature-space { height: 60px; }
-        .certificate-watermark { position: fixed; z-index: 0; top: 48.5mm; left: 108.5mm; width: 80mm; height: auto; opacity: 0.12; }
+        .certificate-watermark { position: fixed; z-index: 0; top: 66.5mm; left: 119.5mm; width: 58mm; height: auto; opacity: 0.12; }
         .certificate-content { position: relative; z-index: 1; }
     </style>
 </head>
